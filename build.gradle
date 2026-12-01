@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.19.4'
+    id 'net.fabricmc.fabric-loom' version '1.19.7'
     id 'maven-publish'
 }
 
@@ -37,7 +37,7 @@ configurations {
 dependencies {
     // To change the versions see the gradle.properties file
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    // Minecraft 26.4-pre-1 ships with Mojang names and does not need mappings.
+    // Minecraft 26.4-pre-2 ships with Mojang names and does not need mappings.
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
     // Fabric API is required for client rendering and input events.
