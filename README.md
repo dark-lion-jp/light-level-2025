@@ -18,10 +18,6 @@ some improvements implemented.
 
 You can find the dependencies in the description of each release.
 
-Minecraft 26.4 requires Java 25 or newer. Building this branch also requires JDK 25 or newer;
-use the checked-in Gradle wrapper. The game is no longer obfuscated, so this
-branch uses its official names without Yarn mappings.
-
 - **Fabric Loader**  
   [Download](https://fabricmc.net/use/installer/) from fabricmc.net
 
