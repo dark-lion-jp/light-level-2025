@@ -140,7 +140,9 @@ You can change the update frequency via `cache.update_interval_frames` in the co
 
 This mod does not render the light level for a target block that is invisible to the player.
 
-## Mod Menu
+## Configuration
+
+### Mod Menu
 
 ![Light Level 2025 settings opened from Mod Menu](https://raw.githubusercontent.com/dark-lion-jp/light-level-2025/refs/heads/main/src/main/resources/assets/light_level_2025/screenshot-for-mod-menu.png)
 
@@ -148,9 +150,7 @@ With [Mod Menu](https://modrinth.com/mod/modmenu) installed, open Mods, select L
 press the settings button. Save writes the changes to `config/light-level-2025.yaml` and applies
 them immediately. Cancel discards your edits.
 
-## Configuration
-
-You can customize the mod behavior via `config/light-level-2025.yaml`.
+You can also customize the mod behavior via `config/light-level-2025.yaml`.
 
 - `render_distance`
     - `horizontal`: Maximum horizontal distance for rendering
