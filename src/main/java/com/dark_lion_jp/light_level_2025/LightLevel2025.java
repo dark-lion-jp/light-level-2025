@@ -1,11 +1,11 @@
 package com.dark_lion_jp.light_level_2025;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
 
 public class LightLevel2025 implements ClientModInitializer {
 
@@ -35,10 +35,10 @@ public class LightLevel2025 implements ClientModInitializer {
     config = new Config().load();
 
     KeyMappingHelper.registerKeyMapping(
-        keyToggle = new KeyMapping(TOGGLE_KEY_BIND, GLFW.GLFW_KEY_F9,
+        keyToggle = new KeyMapping(TOGGLE_KEY_BIND, InputConstants.KEY_F9,
             KeyMapping.Category.GAMEPLAY));
 
-    //This statement should work again in fabric 26.2 release :)
-    //LevelRenderEvents.AFTER_ENTITIES.register(LLWorldRenderer::render);
+    LevelRenderEvents.END_EXTRACTION.register(LLWorldRenderer::extract);
+    LevelRenderEvents.COLLECT_SUBMITS.register(LLWorldRenderer::render);
   }
 }
