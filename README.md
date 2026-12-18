@@ -150,9 +150,9 @@ With [Mod Menu](https://modrinth.com/mod/modmenu) installed, open Mods, select L
 press the settings button. Save writes the changes to `config/light-level-2025.yaml` and applies
 them immediately. Cancel discards your edits.
 
-### Editing the Config File
-
 You can also customize the mod behavior via `config/light-level-2025.yaml`.
+
+### Options
 
 - `render_distance`
     - `horizontal`: Maximum horizontal distance for rendering
