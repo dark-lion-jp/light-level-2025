@@ -253,9 +253,9 @@ public class LLWorldRenderer {
         BlockHitResult hitResultOfBottomCenter = world.clip(raycastContextOfBottomCenter);
         if (
                 !hitResultOfCenter.getBlockPos().equals(positionToCheck) &&
-                        world.getBlockState(hitResultOfCenter.getBlockPos()).isRedstoneConductor(world, hitResultOfCenter.getBlockPos()) &&
+                        world.getBlockState(hitResultOfCenter.getBlockPos()).canOcclude() &&
                         !hitResultOfBottomCenter.getBlockPos().equals(positionToCheck) &&
-                        world.getBlockState(hitResultOfBottomCenter.getBlockPos()).isRedstoneConductor(world, hitResultOfBottomCenter.getBlockPos())
+                        world.getBlockState(hitResultOfBottomCenter.getBlockPos()).canOcclude()
         ) {
             return false;
         }
@@ -264,7 +264,7 @@ public class LLWorldRenderer {
             return true;
         }
 
-        if (!blockStateBelow.isRedstoneConductor(world, positionBelow)) {
+        if (!blockStateBelow.canOcclude()) {
             return false;
         }
 
