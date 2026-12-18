@@ -152,6 +152,8 @@ them immediately. Cancel discards your edits.
 
 You can also customize the mod behavior via `config/light-level-2025.yaml`.
 
+### Options
+
 - `render_distance`
     - `horizontal`: Maximum horizontal distance for rendering
         - Default: `16`
