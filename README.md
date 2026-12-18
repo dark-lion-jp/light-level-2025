@@ -150,6 +150,11 @@ This mod does not render the light level for a target block that is invisible to
 
 You can customize the mod behavior via `config/light-level-2025.yaml`.
 
+If [Mod Menu](https://modrinth.com/mod/modmenu) is installed, you can also edit every setting in
+game: open **Mods**, select **Light Level 2025** and press the settings button. **Save** writes the
+same file and applies the new settings right away; **Cancel** discards your edits. Mod Menu is
+optional, and the mod works the same without it.
+
 - `render_distance`
     - `horizontal`: Maximum horizontal distance for rendering
         - Default: `16`

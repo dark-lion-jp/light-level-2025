@@ -26,6 +26,12 @@ public class LightLevel2025 implements ClientModInitializer {
     return config;
   }
 
+  /** Replaces the settings in use; the renderer picks them up at its next extraction. */
+  public static void setConfig(Config newConfig) {
+    config = newConfig;
+    LLWorldRenderer.requestRefresh();
+  }
+
   public static boolean isEnabled() {
     return enabled;
   }

@@ -28,6 +28,14 @@ repositories {
             }
         }
     }
+
+    maven {
+        name = 'TerraformersMC'
+        url = 'https://maven.terraformersmc.com/releases/'
+        content {
+            includeGroup('com.terraformersmc')
+        }
+    }
 }
 
 configurations {
@@ -42,6 +50,11 @@ dependencies {
 
     // Fabric API is required for client rendering and input events.
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // Mod Menu is optional: compile against its API only, never bundle or require it.
+    compileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
+        transitive = false
+    }
 
     // YamlBeans
     implementation "com.esotericsoftware.yamlbeans:yamlbeans:${project.yaml_beans_version}"
