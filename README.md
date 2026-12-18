@@ -1,7 +1,6 @@
 <div style="display: inline">
   <img src="https://img.shields.io/badge/Minecraft-26.4.1--rc--3-white">
   <img src="https://img.shields.io/badge/Fabric_Loader-0.20.0-white">
-  <img src="https://img.shields.io/badge/Fabric_API-0.169.4%2B26.4.1-white">
   <img src="https://img.shields.io/github/actions/workflow/status/dark-lion-jp/light-level-2025/build.yml?branch=main">
 </div>
 
@@ -21,9 +20,7 @@ You can find the dependencies in the description of each release.
 - **Fabric Loader**  
   [Download](https://fabricmc.net/use/installer/) from fabricmc.net
 
-- **Fabric API**  
-  [Download](https://modrinth.com/mod/fabric-api) from modrinth  
-  [View source](https://github.com/FabricMC/fabric) on GitHub
+Fabric API is not required. This mod also works when Fabric API is installed for other mods.
 
 ## Features
 
