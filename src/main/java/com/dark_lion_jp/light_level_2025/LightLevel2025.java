@@ -1,10 +1,8 @@
 package com.dark_lion_jp.light_level_2025;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.Arrays;
 import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.KeyMapping;
 
 public class LightLevel2025 implements ClientModInitializer {
@@ -30,15 +28,33 @@ public class LightLevel2025 implements ClientModInitializer {
     return enabled;
   }
 
+  /**
+   * Appends the toggle key to the game's key list once, so the controls screen lists it and
+   * options.txt loads and saves its binding.
+   *
+   * @param keyMappings The key list of the game options.
+   * @return The key list including the toggle key.
+   */
+  public static KeyMapping[] withToggleKeyMapping(KeyMapping[] keyMappings) {
+    if (keyToggle == null) {
+      return keyMappings;
+    }
+    for (KeyMapping keyMapping : keyMappings) {
+      if (keyMapping == keyToggle) {
+        return keyMappings;
+      }
+    }
+    KeyMapping[] withToggle = Arrays.copyOf(keyMappings, keyMappings.length + 1);
+    withToggle[keyMappings.length] = keyToggle;
+    return withToggle;
+  }
+
   @Override
   public void onInitializeClient() {
     config = new Config().load();
 
-    KeyMappingHelper.registerKeyMapping(
-        keyToggle = new KeyMapping(TOGGLE_KEY_BIND, InputConstants.KEY_F9,
-            KeyMapping.Category.GAMEPLAY));
-
-    LevelExtractionEvents.END_EXTRACTION.register(LLWorldRenderer::extract);
-    LevelRenderEvents.COLLECT_SUBMITS.register(LLWorldRenderer::render);
+    // Client entrypoints run before the game options are created and loaded.
+    keyToggle = new KeyMapping(TOGGLE_KEY_BIND, InputConstants.KEY_F9,
+        KeyMapping.Category.GAMEPLAY);
   }
 }
