@@ -307,7 +307,7 @@ public class LLWorldRenderer {
                         continue;
                     }
 
-                    int blockLightLevel = world.getLightEngine().getRawBrightness(positionToRenderAt, 0);
+                    int blockLightLevel = world.getBrightness(LightLayer.BLOCK, positionToRenderAt);
                     if (config.text.hide_safe && isLightLevelSafe(world, blockLightLevel)) {
                         continue;
                     }
@@ -318,7 +318,7 @@ public class LLWorldRenderer {
                         continue;
                     }
 
-                    int skyLightLevel = world.getBrightness(LightLayer.SKY, positionToRenderAt) - world.getSkyDarken();
+                    int skyLightLevel = world.getBrightness(LightLayer.SKY, positionToRenderAt);
                     int textColor = getTextColor(world, blockLightLevel, skyLightLevel);
 
                     var blockVisualShapeRenderAt = blockStateRenderAt.getShape(world, positionToRenderAt);
