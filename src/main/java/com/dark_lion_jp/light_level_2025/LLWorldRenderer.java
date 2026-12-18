@@ -4,14 +4,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState;
-import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
@@ -34,9 +31,13 @@ public class LLWorldRenderer {
   private static Config config;
 
   private static final List<BlockCached> blocksCached = new ArrayList<>();
-  private static final RenderStateDataKey<List<LabelRenderState>> LIGHT_LEVELS =
-      RenderStateDataKey.create(() -> "light-level-2025:light-levels");
   private static int frameCounter = 0;
+
+  /** Makes the next extraction rebuild the cached labels, e.g. after the settings changed. */
+  static void requestRefresh() {
+    // extract() increments the counter before comparing it with the configured interval.
+    frameCounter = Integer.MAX_VALUE - 1;
+  }
 
   /**
    * Represents a cached block with its light level text properties.
@@ -211,13 +212,25 @@ public class LLWorldRenderer {
   }
 
   /**
+   * Returns the label snapshot attached to a level render state, or null when there is none.
+   *
+   * @param levelState The level render state of the current frame.
+   * @return The immutable labels written by {@link #extract}, or null.
+   */
+  @SuppressWarnings("unchecked") // Only extract() writes the attachment, always with labels.
+  private static List<LabelRenderState> getLabels(LevelRenderState levelState) {
+    return (List<LabelRenderState>) ((LightLevelRenderState) levelState)
+        .light_level_2025$getLabels();
+  }
+
+  /**
    * Extracts light levels while the world and camera may be safely accessed.
    *
-   * @param worldRenderContext The world extraction context provided by Fabric.
+   * @param levelState The level render state that was just extracted for this frame.
    */
-  public static void extract(LevelExtractionContext worldRenderContext) {
-    FabricRenderState renderState = (FabricRenderState) worldRenderContext.levelState();
-    renderState.setData(LIGHT_LEVELS, null);
+  public static void extract(LevelRenderState levelState) {
+    LightLevelRenderState renderState = (LightLevelRenderState) levelState;
+    renderState.light_level_2025$setLabels(null);
     if (!LightLevel2025.isEnabled()) {
       return;
     }
@@ -231,11 +244,11 @@ public class LLWorldRenderer {
     config = LightLevel2025.getConfig();
     Level world = client.level;
     Optional<Frustum> frustum = Optional.ofNullable(
-        worldRenderContext.levelState().cameraRenderState.cullFrustum);
+        levelState.cameraRenderState.cullFrustum);
     Font gameTextRenderer = client.font;
     Player player = client.player;
     BlockPos playerPosition = player.blockPosition();
-    Vec3 cameraPosition = worldRenderContext.levelState().cameraRenderState.pos;
+    Vec3 cameraPosition = levelState.cameraRenderState.pos;
 
     frameCounter++;
     // Update cached render targets at a configured interval.
@@ -257,26 +270,29 @@ public class LLWorldRenderer {
     }
 
     // Publish an immutable snapshot; drawing must not read the live world or mutable cache.
-    renderState.setData(LIGHT_LEVELS, List.copyOf(labels));
+    renderState.light_level_2025$setLabels(List.copyOf(labels));
   }
 
-  /** Queues extracted labels after entity submissions at COLLECT_SUBMITS. */
-  public static void render(LevelSubmitContext worldRenderContext) {
-    List<LabelRenderState> labels = ((FabricRenderState) worldRenderContext.levelState())
-        .getData(LIGHT_LEVELS);
-    PoseStack matrices = worldRenderContext.poseStack();
+  /**
+   * Queues extracted labels after entity submissions, at the end of the level's submit collection.
+   *
+   * @param levelState  The level render state holding the extracted labels.
+   * @param matrices    The level's pose stack for these submissions.
+   * @param submitNodes The collector for queued text rendering.
+   */
+  public static void render(LevelRenderState levelState, PoseStack matrices,
+      SubmitNodeCollector submitNodes) {
+    List<LabelRenderState> labels = getLabels(levelState);
     if (labels == null || matrices == null) {
       return;
     }
 
-    Vec3 cameraPosition = worldRenderContext.levelState().cameraRenderState.pos;
+    Vec3 cameraPosition = levelState.cameraRenderState.pos;
     matrices.pushPose();
     // Translate the rendering origin to the camera's position for correct world-space rendering.
     matrices.translate(-cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
 
-    SubmitNodeCollector submitNodes = worldRenderContext.submitNodeCollector();
-    Quaternionf cameraRotation = new Quaternionf(
-        worldRenderContext.levelState().cameraRenderState.orientation);
+    Quaternionf cameraRotation = new Quaternionf(levelState.cameraRenderState.orientation);
     // Draw all cached light level texts.
     for (LabelRenderState label : labels) {
       drawLightLevelText(

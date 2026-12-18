@@ -17,6 +17,9 @@
   "entrypoints": {
     "client": [
       "com.dark_lion_jp.light_level_2025.LightLevel2025"
+    ],
+    "modmenu": [
+      "com.dark_lion_jp.light_level_2025.ModMenuIntegration"
     ]
   },
   "mixins": [
@@ -25,7 +28,6 @@
   "depends": {
     "fabricloader": ">=0.20.0",
     "minecraft": "26.4.1-rc.3",
-    "java": ">=25",
-    "fabric-api": ">=0.169.4+26.4.1"
+    "java": ">=25"
   }
 }

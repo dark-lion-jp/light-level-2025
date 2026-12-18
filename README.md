@@ -1,13 +1,12 @@
 <div style="display: inline">
   <img src="https://img.shields.io/badge/Minecraft-26.4.1--rc--3-white">
   <img src="https://img.shields.io/badge/Fabric_Loader-0.20.0-white">
-  <img src="https://img.shields.io/badge/Fabric_API-0.169.4%2B26.4.1-white">
   <img src="https://img.shields.io/github/actions/workflow/status/dark-lion-jp/light-level-2025/build.yml?branch=main">
 </div>
 
 # Light Level 2025
 
-Press **F9** to see the block light levels.
+Press F9 to see the block light levels.
 
 Inspired by [LightLevel By parzivail](https://github.com/Parzivail-Modding-Team/LightLevel), with
 some improvements implemented.
@@ -18,12 +17,7 @@ some improvements implemented.
 
 You can find the dependencies in the description of each release.
 
-- **Fabric Loader**  
-  [Download](https://fabricmc.net/use/installer/) from fabricmc.net
-
-- **Fabric API**  
-  [Download](https://modrinth.com/mod/fabric-api) from modrinth  
-  [View source](https://github.com/FabricMC/fabric) on GitHub
+- [Fabric Loader](https://fabricmc.net/use/installer/)
 
 ## Features
 
@@ -34,20 +28,20 @@ hex color codes.
 
 #### Overworld
 
-- **Hostile mobs cannot spawn**
+- Hostile mobs cannot spawn
     - color: green
     - conditions:
         - block light >= 1
     - config field: `text.color.safe`
 
-- **Hostile mobs can spawn at night**
+- Hostile mobs can spawn at night
     - color: yellow
     - conditions:
         - block light = 0
         - sky light >= 8
     - config field: `text.color.warning`
 
-- **Hostile mobs can always potentially spawn**
+- Hostile mobs can always potentially spawn
     - color: red
     - conditions:
         - block light = 0
@@ -56,13 +50,13 @@ hex color codes.
 
 #### The Nether
 
-- **Mobs cannot spawn**
+- Mobs cannot spawn
     - color: green
     - conditions:
         - block light >= 12
     - config field: `text.color.safe`
 
-- **Mobs can always potentially spawn**
+- Mobs can always potentially spawn
     - color: red
     - conditions:
         - block light <= 11
@@ -70,13 +64,13 @@ hex color codes.
 
 #### The End
 
-- **Mobs cannot spawn**
+- Mobs cannot spawn
     - color: green
     - conditions:
         - block light >= 1
     - config field: `text.color.safe`
 
-- **Mobs can always potentially spawn**
+- Mobs can always potentially spawn
     - color: red
     - conditions:
         - block light = 0
@@ -90,7 +84,7 @@ level will be shown above its visual.
 
 ### Debug Mode
 
-Press **F3** to show both the block light and the sky light levels.
+Press F3 to show both the block light and the sky light levels.
 
 ## Technical Features
 
@@ -145,6 +139,14 @@ You can change the update frequency via `cache.update_interval_frames` in the co
 ### Rendering Culling
 
 This mod does not render the light level for a target block that is invisible to the player.
+
+## Mod Menu
+
+![Light Level 2025 settings opened from Mod Menu](https://raw.githubusercontent.com/dark-lion-jp/light-level-2025/refs/heads/main/src/main/resources/assets/light_level_2025/screenshot-for-mod-menu.png)
+
+With [Mod Menu](https://modrinth.com/mod/modmenu) installed, open Mods, select Light Level 2025, and
+press the settings button. Save writes the changes to `config/light-level-2025.yaml` and applies
+them immediately. Cancel discards your edits.
 
 ## Configuration
 
