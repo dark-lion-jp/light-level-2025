@@ -1,6 +1,6 @@
 <div style="display: inline">
-  <img src="https://img.shields.io/badge/Minecraft-26.4.1--rc--3-white">
-  <img src="https://img.shields.io/badge/Fabric_Loader-0.20.0-white">
+  <img src="https://img.shields.io/badge/Minecraft-26.4.1--rc--4-white">
+  <img src="https://img.shields.io/badge/Fabric_Loader-0.19.2-white">
   <img src="https://img.shields.io/github/actions/workflow/status/dark-lion-jp/light-level-2025/build.yml?branch=main">
 </div>
 
