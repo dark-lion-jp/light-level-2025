@@ -33,6 +33,12 @@ public class LLWorldRenderer {
   private static final List<BlockCached> blocksCached = new ArrayList<>();
   private static int frameCounter = 0;
 
+  /** Makes the next extraction rebuild the cached labels, e.g. after the settings changed. */
+  static void requestRefresh() {
+    // extract() increments the counter before comparing it with the configured interval.
+    frameCounter = Integer.MAX_VALUE - 1;
+  }
+
   /**
    * Represents a cached block with its light level text properties.
    */

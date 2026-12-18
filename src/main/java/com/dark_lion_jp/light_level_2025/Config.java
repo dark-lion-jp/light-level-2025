@@ -7,9 +7,13 @@ import com.esotericsoftware.yamlbeans.YamlReader;
 import com.esotericsoftware.yamlbeans.YamlWriter;
 import java.io.File;
 import java.io.FileReader;
-import java.io.FileWriter;
 import java.io.IOException;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -18,6 +22,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class Config {
 
@@ -108,10 +114,27 @@ public class Config {
     }
   }
 
+  private static final Logger LOGGER = LoggerFactory.getLogger("light-level-2025");
+
   private static final Path path = FabricLoader
       .getInstance()
       .getConfigDir()
       .resolve(BuildConfig.CONFIG_PATH);
+
+  // Static, so YamlBeans never writes it to the config file.
+  private static boolean fileUnreadable = false;
+
+  /**
+   * Whether the last {@link #load()} found a config file it could not read and fell back to the
+   * defaults. Saving then replaces that file.
+   */
+  public static boolean isFileUnreadable() {
+    return fileUnreadable;
+  }
+
+  public static Path getPath() {
+    return path;
+  }
 
   public Set<Block> getBlockBlacklist() {
     return block
@@ -133,47 +156,85 @@ public class Config {
     File configFile = new File(String.valueOf(path));
 
     if (!configFile.exists()) {
+      fileUnreadable = false;
       Config config = new Config();
-      config.save();
+      config.saveAtStartup();
       return config;
     }
     try (FileReader reader = new FileReader(configFile)) {
       YamlConfig yamlConfig = new YamlConfig();
       yamlConfig.setScalarSerializer(Hex.class, new HexColorSerializer());
+      // Keep the block lists in file order (YamlBeans would otherwise read them into a HashSet).
+      yamlConfig.setPropertyDefaultType(block.class, "blacklist", LinkedHashSet.class);
+      yamlConfig.setPropertyDefaultType(block.class, "whitelist", LinkedHashSet.class);
 
       YamlReader yamlReader = new YamlReader(reader, yamlConfig);
       Config config = yamlReader.read(Config.class);
       yamlReader.close();
+      fileUnreadable = false;
 
       if (config.version != BuildConfig.CONFIG_VERSION) {
         config.upgrade();
-        config.save();
+        config.saveAtStartup();
       }
 
       return config;
     } catch (IOException e) {
+      LOGGER.warn("Could not read {}; using the default settings for this session", path, e);
+      fileUnreadable = true;
       return new Config();
     }
   }
 
-  public void save() {
-    File configFile = new File(String.valueOf(path));
+  /**
+   * Writes this config to the config file. The file is replaced only after the whole document has
+   * been written, so a failed save leaves the previous file intact.
+   *
+   * @throws IOException if the config could not be serialized or written.
+   */
+  public void save() throws IOException {
+    YamlConfig yamlConfig = new YamlConfig();
+    yamlConfig.writeConfig.setVersion(null);
+    yamlConfig.writeConfig.setExplicitFirstDocument(false);
+    yamlConfig.writeConfig.setWriteRootTags(false);
+    yamlConfig.writeConfig.setWriteDefaultValues(true);
+    yamlConfig.writeConfig.setWriteClassname(WriteClassName.NEVER);
+    yamlConfig.writeConfig.setKeepBeanPropertyOrder(true);
+    yamlConfig.setScalarSerializer(Hex.class, new HexColorSerializer());
 
-    try (FileWriter writer = new FileWriter(configFile)) {
-      YamlConfig yamlConfig = new YamlConfig();
-      yamlConfig.writeConfig.setVersion(null);
-      yamlConfig.writeConfig.setExplicitFirstDocument(false);
-      yamlConfig.writeConfig.setWriteRootTags(false);
-      yamlConfig.writeConfig.setWriteDefaultValues(true);
-      yamlConfig.writeConfig.setWriteClassname(WriteClassName.NEVER);
-      yamlConfig.writeConfig.setKeepBeanPropertyOrder(true);
-      yamlConfig.setScalarSerializer(Hex.class, new HexColorSerializer());
+    StringWriter buffer = new StringWriter();
+    YamlWriter yamlWriter = new YamlWriter(buffer, yamlConfig);
+    yamlWriter.write(this);
+    yamlWriter.close();
 
-      YamlWriter yamlWriter = new YamlWriter(writer, yamlConfig);
-      yamlWriter.write(this);
-      yamlWriter.close();
+    // Replace the file a symbolic link points to, not the link itself.
+    Path target = Files.isSymbolicLink(path) ? path.toRealPath() : path;
+    Path temporary = target.resolveSibling(target.getFileName() + ".tmp");
+    try {
+      Files.writeString(temporary, buffer.toString(), StandardCharsets.UTF_8);
+      try {
+        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING,
+            StandardCopyOption.ATOMIC_MOVE);
+      } catch (AtomicMoveNotSupportedException e) {
+        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+      }
     } catch (IOException e) {
-      //
+      try {
+        Files.deleteIfExists(temporary);
+      } catch (IOException cleanupError) {
+        e.addSuppressed(cleanupError);
+      }
+      throw e;
+    }
+    fileUnreadable = false;
+  }
+
+  /** Startup saves stay best-effort: the game starts with these settings even if writing fails. */
+  private void saveAtStartup() {
+    try {
+      save();
+    } catch (IOException e) {
+      LOGGER.warn("Could not write {}", path, e);
     }
   }
 
