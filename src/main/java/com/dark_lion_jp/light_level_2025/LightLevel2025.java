@@ -3,7 +3,7 @@ package com.dark_lion_jp.light_level_2025;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.KeyMapping;
 
@@ -38,7 +38,7 @@ public class LightLevel2025 implements ClientModInitializer {
         keyToggle = new KeyMapping(TOGGLE_KEY_BIND, InputConstants.KEY_F9,
             KeyMapping.Category.GAMEPLAY));
 
-    LevelRenderEvents.END_EXTRACTION.register(LLWorldRenderer::extract);
+    LevelExtractionEvents.END_EXTRACTION.register(LLWorldRenderer::extract);
     LevelRenderEvents.COLLECT_SUBMITS.register(LLWorldRenderer::render);
   }
 }
