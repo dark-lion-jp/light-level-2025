@@ -3,15 +3,14 @@ package com.dark_lion_jp.light_level_2025;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.state.CameraRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.hit.BlockHitResult;
@@ -215,9 +214,11 @@ public class LLWorldRenderer {
   /**
    * Renders the light levels around the player. This is the main rendering entry point.
    *
-   * @param worldRenderContext The world render context provided by Fabric.
+   * @param matrices The world rendering matrix stack.
+   * @param camera The camera state for this frame.
+   * @param viewFrustum The current view frustum.
    */
-  public static void render(WorldRenderContext worldRenderContext) {
+  public static void render(MatrixStack matrices, CameraRenderState camera, Frustum viewFrustum) {
     if (!LightLevel2025.isEnabled()) {
       return;
     }
@@ -228,19 +229,13 @@ public class LLWorldRenderer {
       return;
     }
 
-    MatrixStack matrices = worldRenderContext.matrixStack();
-    if (matrices == null) {
-      return;
-    }
-
     config = LightLevel2025.getConfig();
     World world = client.world;
-    Optional<Frustum> frustum = Optional.ofNullable(worldRenderContext.frustum());
+    Optional<Frustum> frustum = Optional.ofNullable(viewFrustum);
     TextRenderer gameTextRenderer = client.textRenderer;
     PlayerEntity player = client.player;
     BlockPos playerPosition = player.getBlockPos();
-    Camera camera = worldRenderContext.camera();
-    Vec3d cameraPosition = camera.getPos();
+    Vec3d cameraPosition = camera.pos;
 
     frameCounter++;
     // Update cached render targets at a configured interval.
@@ -257,7 +252,7 @@ public class LLWorldRenderer {
 
     VertexConsumerProvider.Immediate bufferSource = client.getBufferBuilders()
         .getEntityVertexConsumers();
-    Quaternionf cameraRotation = new Quaternionf(camera.getRotation());
+    Quaternionf cameraRotation = new Quaternionf(camera.orientation);
     // Draw all cached light level texts.
     for (BlockCached target : blocksCached) {
       drawLightLevelText(

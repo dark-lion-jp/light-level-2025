@@ -23,9 +23,9 @@
     "light_level_2025.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.17.2",
-    "minecraft": "~1.21.8",
+    "fabricloader": ">=0.19.2",
+    "minecraft": "1.21.9",
     "java": ">=21",
-    "fabric-api": "*"
+    "fabric-api": ">=0.133.14+1.21.9"
   }
 }
