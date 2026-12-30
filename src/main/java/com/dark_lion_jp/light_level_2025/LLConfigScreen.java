@@ -373,13 +373,15 @@ public class LLConfigScreen extends Screen {
       if (trimmed.isEmpty()) {
         continue;
       }
+      if (previous.contains(trimmed)) {
+        ids.add(trimmed);
+        continue;
+      }
       Identifier id = Identifier.tryParse(trimmed);
       if (id == null) {
         return Result.error(Component.translatable(KEY + "error.block_id", i + 1, trimmed));
       }
-      if (previous.contains(trimmed)) {
-        ids.add(trimmed);
-      } else if (BuiltInRegistries.BLOCK.containsKey(id)) {
+      if (BuiltInRegistries.BLOCK.containsKey(id)) {
         ids.add(id.toString());
       } else {
         return Result.error(Component.translatable(KEY + "error.unknown_block", i + 1, trimmed));
