@@ -5,7 +5,11 @@
   "mixins": [
   ],
   "client": [
-    "MinecraftClientMixin"
+    "LevelExtractorMixin",
+    "LevelRendererMixin",
+    "LevelRenderStateMixin",
+    "MinecraftClientMixin",
+    "OptionsMixin"
   ],
   "injectors": {
     "defaultRequire": 1
