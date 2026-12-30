@@ -16,7 +16,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.stream.Collectors;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -133,14 +132,25 @@ public class Config {
   }
 
   private void resolveBlocks() {
-    blockBlacklist = resolve(block.blacklist);
-    blockWhitelist = resolve(block.whitelist);
+    Set<String> ignored = new LinkedHashSet<>();
+    blockBlacklist = resolve(block.blacklist, ignored);
+    blockWhitelist = resolve(block.whitelist, ignored);
+    if (!ignored.isEmpty()) {
+      LOGGER.warn("Ignoring malformed or unknown block IDs in {}: {}", path, ignored);
+    }
   }
 
-  private static Set<Block> resolve(Set<String> ids) {
-    return ids.stream()
-        .map(id -> BuiltInRegistries.BLOCK.getValue(Identifier.parse(id)))
-        .collect(Collectors.toCollection(LinkedHashSet::new));
+  private static Set<Block> resolve(Set<String> ids, Set<String> ignored) {
+    Set<Block> blocks = new LinkedHashSet<>();
+    for (String value : ids) {
+      Identifier id = value == null ? null : Identifier.tryParse(value);
+      if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) {
+        ignored.add(value);
+        continue;
+      }
+      blocks.add(BuiltInRegistries.BLOCK.getValue(id));
+    }
+    return blocks;
   }
 
   public Config load() {
