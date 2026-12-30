@@ -28,6 +28,14 @@ repositories {
             }
         }
     }
+
+    maven {
+        name = 'TerraformersMC'
+        url = 'https://maven.terraformersmc.com/releases/'
+        content {
+            includeGroup('com.terraformersmc')
+        }
+    }
 }
 
 configurations {
@@ -37,12 +45,13 @@ configurations {
 dependencies {
     // To change the versions see the gradle.properties file
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-
-    //modImplementation -> Implementation : no remapping
+    // Minecraft 26.2 ships with Mojang names and does not need mappings.
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-    // Fabric API. This is technically optional, but you probably want it anyway.
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    // Mod Menu is optional: compile against its API only, never bundle or require it.
+    compileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
+        transitive = false
+    }
 
     // YamlBeans
     implementation "com.esotericsoftware.yamlbeans:yamlbeans:${project.yaml_beans_version}"
@@ -62,9 +71,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 java {
-    // Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-    // if it is present.
-    // If you remove this line, sources will not be generated.
+    // Include a sources jar in the build.
     withSourcesJar()
 
     sourceCompatibility = JavaVersion.VERSION_25
