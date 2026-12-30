@@ -50,7 +50,9 @@ hex color codes.
 
 #### The Nether
 
-- Mobs cannot spawn
+Magma cubes ignore light and can spawn at any light level.
+
+- Safe from mobs that require block light <= 11
     - color: green
     - conditions:
         - block light >= 12
@@ -90,41 +92,15 @@ Press F3 to show both the block light and the sky light levels.
 
 ### Block Exclusion Conditions
 
-The rendering on a target block will be skipped if:
+The mod checks the floor and the two blocks above it using Minecraft's spawn rules for
+magma cubes in the Nether, endermen in the End and zombies elsewhere.
 
-- The target block is one of the following (config field: `block.blacklist`):
-    - `minecraft:air`
-    - `minecraft:barrier`
-    - `minecraft:bedrock`
-    - `minecraft:chain_command_block`
-    - `minecraft:command_block`
-    - `minecraft:end_portal`
-    - `minecraft:nether_portal`
-    - `minecraft:repeating_command_block`
+The light level is skipped if:
 
-- The target block is not opaque and visually transparent.
-    - Examples Excluded:
-        - `minecraft:glass`
-        - `minecraft:ice`
-    - Examples Not Excluded:
-        - `minecraft:glowstone`
-        - `minecraft:packed_ice`
-
-- The target block does not have a full square top surface.
-    - Examples Excluded:
-        - bottom slabs
-        - right-side-up stairs
-    - Examples Not Excluded:
-        - top slabs
-        - up-side-down stairs
-
-- A block above the target block has a collision shape.
-    - Examples Excluded:
-        - `minecraft:ladder`
-        - `minecraft:snow` (layers count >= 2)
-    - Examples Not Excluded:
-        - `minecraft:vine`
-        - `minecraft:snow` (layers count = 1)
+- The floor is in `block.blacklist`, even if it is also in `block.whitelist`.
+- The floor fails the mob's spawn check and is not in `block.whitelist`.
+- The block at the mob's feet has a collision shape.
+- The block at the mob's feet or head fails Minecraft's empty spawn block check.
 
 ### Caching
 
@@ -161,21 +137,10 @@ You can also customize the mod behavior via `config/light-level-2025.yaml`.
         - Default: `4`
 
 - `block`
-    - `blacklist`: Blocks to exclude from rendering
-        - Default:
-            - `minecraft:air`
-            - `minecraft:barrier`
-            - `minecraft:bedrock`
-            - `minecraft:chain_command_block`
-            - `minecraft:command_block`
-            - `minecraft:end_portal`
-            - `minecraft:nether_portal`
-            - `minecraft:repeating_command_block`
-    - `whitelist`: Blocks to include in rendering
-        - Default:
-            - `minecraft:mud`
-            - `minecraft:slime_block`
-            - `minecraft:soul_sand`
+    - `blacklist`: Never show light levels above these blocks
+        - Default: `[]`
+    - `whitelist`: Skip only the floor spawn check for these blocks
+        - Default: `[]`
 
 - `text`
     - `color`:

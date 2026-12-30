@@ -14,10 +14,13 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -316,11 +319,12 @@ public class LLWorldRenderer {
    * @param cameraPosition    The current position of the camera.
    * @param positionToCheck   The block position to check for rendering.
    * @param blockStateToCheck The block state at the position to check.
+   * @param mob               The mob used for spawn checks in this dimension.
    * @return True if the light level should be rendered, false otherwise.
    */
   private static boolean shouldRenderLightLevel(Level world, Player player,
       Optional<Frustum> frustum, Vec3 cameraPosition, BlockPos positionToCheck,
-      BlockState blockStateToCheck) {
+      BlockState blockStateToCheck, EntityType<?> mob) {
     BlockPos positionBelow = positionToCheck.below();
     BlockState blockStateBelow = world.getBlockState(positionBelow);
     Block blockBelow = blockStateBelow.getBlock();
@@ -330,8 +334,20 @@ public class LLWorldRenderer {
       return false;
     }
 
-    // Do not render if the current position is not air-like (i.e., has a collision shape).
-    if (!blockStateToCheck.getCollisionShape(world, positionToCheck).isEmpty()) {
+    if (!config.getBlockWhitelist().contains(blockBelow)
+        && !blockStateBelow.isValidSpawn(world, positionBelow, mob)) {
+      return false;
+    }
+
+    if (!blockStateToCheck.getCollisionShape(world, positionToCheck).isEmpty()
+        || !NaturalSpawner.isValidEmptySpawnBlock(world, positionToCheck, blockStateToCheck,
+            blockStateToCheck.getFluidState(), mob)) {
+      return false;
+    }
+
+    BlockPos head = positionToCheck.above();
+    BlockState headState = world.getBlockState(head);
+    if (!NaturalSpawner.isValidEmptySpawnBlock(world, head, headState, headState.getFluidState(), mob)) {
       return false;
     }
 
@@ -368,35 +384,17 @@ public class LLWorldRenderer {
       return false;
     }
 
-    // Allow rendering for specific blocks below that are whitelisted, regardless of their opacity.
-    if (config.getBlockWhitelist().contains(blockBelow)) {
-      return true;
-    }
+    return true;
+  }
 
-    // Only render if the block below is opaque, typically allowing mob spawning.
-    if (!blockStateBelow.canOcclude()) {
-      return false;
+  private static EntityType<?> spawnMob(Level world) {
+    if (world.dimension().equals(Level.NETHER)) {
+      return EntityTypes.MAGMA_CUBE;
     }
-
-    // Check if the block below has a full upward-facing surface, essential for mob spawning.
-    VoxelShape collisionShapeBelow = blockStateBelow.getCollisionShape(world, positionBelow);
-    if (!collisionShapeBelow.isEmpty()) {
-      // Check all four corners of the top surface.
-      for (int x = 0; x <= 1; x++) {
-        for (int z = 0; z <= 1; z++) {
-          Vec3 point = new Vec3(x, 1, z); // Points at the top corners of the block's local space
-          Optional<Vec3> pointClosest = collisionShapeBelow.closestPointTo(point);
-          // If the closest point on the collision shape isn't the corner itself,
-          // it indicates a non-full surface.
-          if (pointClosest.isEmpty() || !pointClosest.get().equals(point)) {
-            return false;
-          }
-        }
-      }
-      return true;
+    if (world.dimension().equals(Level.END)) {
+      return EntityTypes.ENDERMAN;
     }
-
-    return false;
+    return EntityTypes.ZOMBIE;
   }
 
   /**
@@ -417,6 +415,7 @@ public class LLWorldRenderer {
       Font textRenderer, BlockPos playerPosition, Vec3 cameraPosition,
       boolean shouldShowBothValues) {
     blocksCached.clear();
+    EntityType<?> mob = spawnMob(world);
 
     BlockPos.MutableBlockPos positionToRenderAt = new BlockPos.MutableBlockPos();
     int renderRangeHorizontal = config.render_distance.horizontal;
@@ -445,7 +444,7 @@ public class LLWorldRenderer {
           BlockState blockStateRenderAt = world.getBlockState(positionToRenderAt);
           // Check if the light level should be rendered at this position based on various criteria.
           if (!shouldRenderLightLevel(world, player, frustum, cameraPosition, positionToRenderAt,
-              blockStateRenderAt)) {
+              blockStateRenderAt, mob)) {
             continue;
           }
 

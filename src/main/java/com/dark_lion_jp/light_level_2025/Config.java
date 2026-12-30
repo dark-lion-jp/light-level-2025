@@ -14,7 +14,6 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -45,22 +44,8 @@ public class Config {
 
   public static class block {
 
-    public Set<String> blacklist = new LinkedHashSet<>(Arrays.asList(
-        "minecraft:air",
-        "minecraft:barrier",
-        "minecraft:bedrock",
-        "minecraft:chain_command_block",
-        "minecraft:command_block",
-        "minecraft:end_portal",
-        "minecraft:nether_portal",
-        "minecraft:repeating_command_block"
-    ));
-
-    public Set<String> whitelist = new LinkedHashSet<>(Arrays.asList(
-        "minecraft:mud",
-        "minecraft:slime_block",
-        "minecraft:soul_sand"
-    ));
+    public Set<String> blacklist = new LinkedHashSet<>();
+    public Set<String> whitelist = new LinkedHashSet<>();
   }
 
   public static class text {
@@ -136,18 +121,24 @@ public class Config {
     return path;
   }
 
+  private transient Set<Block> blockBlacklist = Set.of();
+  private transient Set<Block> blockWhitelist = Set.of();
+
   public Set<Block> getBlockBlacklist() {
-    return block
-        .blacklist
-        .stream()
-        .map(id -> BuiltInRegistries.BLOCK.getValue(Identifier.parse(id)))
-        .collect(Collectors.toCollection(LinkedHashSet::new));
+    return blockBlacklist;
   }
 
   public Set<Block> getBlockWhitelist() {
-    return block
-        .whitelist
-        .stream()
+    return blockWhitelist;
+  }
+
+  private void resolveBlocks() {
+    blockBlacklist = resolve(block.blacklist);
+    blockWhitelist = resolve(block.whitelist);
+  }
+
+  private static Set<Block> resolve(Set<String> ids) {
+    return ids.stream()
         .map(id -> BuiltInRegistries.BLOCK.getValue(Identifier.parse(id)))
         .collect(Collectors.toCollection(LinkedHashSet::new));
   }
@@ -176,6 +167,8 @@ public class Config {
       if (config.version != BuildConfig.CONFIG_VERSION) {
         config.upgrade();
         config.saveAtStartup();
+      } else {
+        config.resolveBlocks();
       }
 
       return config;
@@ -193,6 +186,7 @@ public class Config {
    * @throws IOException if the config could not be serialized or written.
    */
   public void save() throws IOException {
+    resolveBlocks();
     YamlConfig yamlConfig = new YamlConfig();
     yamlConfig.writeConfig.setVersion(null);
     yamlConfig.writeConfig.setExplicitFirstDocument(false);
@@ -239,10 +233,21 @@ public class Config {
   }
 
   public void upgrade() {
-    if (this.version < 2) {
-      this.block.blacklist.addAll(Arrays.asList(
+    if (this.version < 4) {
+      block.blacklist.removeAll(Set.of(
+          "minecraft:air",
+          "minecraft:barrier",
+          "minecraft:bedrock",
+          "minecraft:chain_command_block",
+          "minecraft:command_block",
           "minecraft:end_portal",
-          "minecraft:nether_portal"
+          "minecraft:nether_portal",
+          "minecraft:repeating_command_block"
+      ));
+      block.whitelist.removeAll(Set.of(
+          "minecraft:mud",
+          "minecraft:slime_block",
+          "minecraft:soul_sand"
       ));
     }
 
