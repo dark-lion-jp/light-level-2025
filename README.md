@@ -1,7 +1,6 @@
 <div style="display: inline">
   <img src="https://img.shields.io/badge/Minecraft-1.21.9-white">
   <img src="https://img.shields.io/badge/Fabric_Loader-0.19.2-white">
-  <img src="https://img.shields.io/badge/Fabric_API-0.133.14%2B1.21.9-white">
   <img src="https://img.shields.io/github/actions/workflow/status/dark-lion-jp/light-level-2025/build.yml?branch=main">
 </div>
 
@@ -20,10 +19,6 @@ You can find the dependencies in the description of each release.
 
 - **Fabric Loader**  
   [Download](https://fabricmc.net/use/installer/) from fabricmc.net
-
-- **Fabric API**  
-  [Download](https://modrinth.com/mod/fabric-api) from modrinth  
-  [View source](https://github.com/FabricMC/fabric) on GitHub
 
 ## Features
 
@@ -56,7 +51,9 @@ hex color codes.
 
 #### The Nether
 
-- **Mobs cannot spawn**
+Magma cubes ignore light and can spawn at any light level.
+
+- **Safe from mobs that require block light <= 11**
     - color: green
     - conditions:
         - block light >= 12
@@ -96,41 +93,15 @@ Press **F3** to show both the block light and the sky light levels.
 
 ### Block Exclusion Conditions
 
-The rendering on a target block will be skipped if:
+The mod checks the floor and the two blocks above it using Minecraft's spawn rules for
+magma cubes in the Nether, endermen in the End and zombies elsewhere.
 
-- The target block is one of the following (config field: `block.blacklist`):
-    - `minecraft:air`
-    - `minecraft:barrier`
-    - `minecraft:bedrock`
-    - `minecraft:chain_command_block`
-    - `minecraft:command_block`
-    - `minecraft:end_portal`
-    - `minecraft:nether_portal`
-    - `minecraft:repeating_command_block`
+The light level is skipped if:
 
-- The target block is not opaque and visually transparent.
-    - Examples Excluded:
-        - `minecraft:glass`
-        - `minecraft:ice`
-    - Examples Not Excluded:
-        - `minecraft:glowstone`
-        - `minecraft:packed_ice`
-
-- The target block does not have a full square top surface.
-    - Examples Excluded:
-        - bottom slabs
-        - right-side-up stairs
-    - Examples Not Excluded:
-        - top slabs
-        - up-side-down stairs
-
-- A block above the target block has a collision shape.
-    - Examples Excluded:
-        - `minecraft:ladder`
-        - `minecraft:snow` (layers count >= 2)
-    - Examples Not Excluded:
-        - `minecraft:vine`
-        - `minecraft:snow` (layers count = 1)
+- The floor is in `block.blacklist`, even if it is also in `block.whitelist`.
+- The floor fails the mob's spawn check and is not in `block.whitelist`.
+- The block at the mob's feet has a collision shape.
+- The block at the mob's feet or head fails Minecraft's empty spawn block check.
 
 ### Caching
 
@@ -148,7 +119,20 @@ This mod does not render the light level for a target block that is invisible to
 
 ## Configuration
 
-You can customize the mod behavior via `config/light-level-2025.yaml`.
+### Mod Menu
+
+![Light Level 2025 settings opened from Mod Menu](https://raw.githubusercontent.com/dark-lion-jp/light-level-2025/refs/heads/main/src/main/resources/assets/light_level_2025/screenshot-for-mod-menu.png)
+
+With [Mod Menu](https://modrinth.com/mod/modmenu) installed, open Mods, select Light Level 2025, and
+press the settings button. Save writes the changes to `config/light-level-2025.yaml` and applies
+them immediately. Cancel discards your edits.
+
+Mod Menu 16.0.1 also needs `fabric-resource-loader-v1`, included in Fabric API.
+Light Level 2025 itself works without Fabric API.
+
+You can also customize the mod behavior via `config/light-level-2025.yaml`.
+
+### Options
 
 - `render_distance`
     - `horizontal`: Maximum horizontal distance for rendering
@@ -157,21 +141,10 @@ You can customize the mod behavior via `config/light-level-2025.yaml`.
         - Default: `4`
 
 - `block`
-    - `blacklist`: Blocks to exclude from rendering
-        - Default:
-            - `minecraft:air`
-            - `minecraft:barrier`
-            - `minecraft:bedrock`
-            - `minecraft:chain_command_block`
-            - `minecraft:command_block`
-            - `minecraft:end_portal`
-            - `minecraft:nether_portal`
-            - `minecraft:repeating_command_block`
-    - `whitelist`: Blocks to include in rendering
-        - Default:
-            - `minecraft:mud`
-            - `minecraft:slime_block`
-            - `minecraft:soul_sand`
+    - `blacklist`: Never show light levels above these blocks
+        - Default: `[]`
+    - `whitelist`: Skip only the floor spawn check for these blocks
+        - Default: `[]`
 
 - `text`
     - `color`:
