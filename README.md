@@ -1,13 +1,12 @@
 <div style="display: inline">
   <img src="https://img.shields.io/badge/Minecraft-26.4-white">
   <img src="https://img.shields.io/badge/Fabric_Loader-0.20.0-white">
-  <img src="https://img.shields.io/badge/Fabric_API-0.169.2%2B26.4-white">
   <img src="https://img.shields.io/github/actions/workflow/status/dark-lion-jp/light-level-2025/build.yml?branch=main">
 </div>
 
 # Light Level 2025
 
-Press **F9** to see the block light levels.
+Press F9 to see the block light levels.
 
 Inspired by [LightLevel By parzivail](https://github.com/Parzivail-Modding-Team/LightLevel), with
 some improvements implemented.
@@ -18,16 +17,7 @@ some improvements implemented.
 
 You can find the dependencies in the description of each release.
 
-Minecraft 26.4 requires Java 25 or newer. Building this branch also requires JDK 25 or newer;
-use the checked-in Gradle wrapper. The game is no longer obfuscated, so this
-branch uses its official names without Yarn mappings.
-
-- **Fabric Loader**  
-  [Download](https://fabricmc.net/use/installer/) from fabricmc.net
-
-- **Fabric API**  
-  [Download](https://modrinth.com/mod/fabric-api) from modrinth  
-  [View source](https://github.com/FabricMC/fabric) on GitHub
+- [Fabric Loader](https://fabricmc.net/use/installer/)
 
 ## Features
 
@@ -38,20 +28,20 @@ hex color codes.
 
 #### Overworld
 
-- **Hostile mobs cannot spawn**
+- Hostile mobs cannot spawn
     - color: green
     - conditions:
         - block light >= 1
     - config field: `text.color.safe`
 
-- **Hostile mobs can spawn at night**
+- Hostile mobs can spawn at night
     - color: yellow
     - conditions:
         - block light = 0
         - sky light >= 8
     - config field: `text.color.warning`
 
-- **Hostile mobs can always potentially spawn**
+- Hostile mobs can always potentially spawn
     - color: red
     - conditions:
         - block light = 0
@@ -60,13 +50,15 @@ hex color codes.
 
 #### The Nether
 
-- **Mobs cannot spawn**
+Magma cubes ignore light and can spawn at any light level.
+
+- Safe from mobs that require block light <= 11
     - color: green
     - conditions:
         - block light >= 12
     - config field: `text.color.safe`
 
-- **Mobs can always potentially spawn**
+- Mobs can always potentially spawn
     - color: red
     - conditions:
         - block light <= 11
@@ -74,13 +66,13 @@ hex color codes.
 
 #### The End
 
-- **Mobs cannot spawn**
+- Mobs cannot spawn
     - color: green
     - conditions:
         - block light >= 1
     - config field: `text.color.safe`
 
-- **Mobs can always potentially spawn**
+- Mobs can always potentially spawn
     - color: red
     - conditions:
         - block light = 0
@@ -94,47 +86,21 @@ level will be shown above its visual.
 
 ### Debug Mode
 
-Press **F3** to show both the block light and the sky light levels.
+Press F3 to show both the block light and the sky light levels.
 
 ## Technical Features
 
 ### Block Exclusion Conditions
 
-The rendering on a target block will be skipped if:
+The mod checks the floor and the two blocks above it using Minecraft's spawn rules for
+magma cubes in the Nether, endermen in the End and zombies elsewhere.
 
-- The target block is one of the following (config field: `block.blacklist`):
-    - `minecraft:air`
-    - `minecraft:barrier`
-    - `minecraft:bedrock`
-    - `minecraft:chain_command_block`
-    - `minecraft:command_block`
-    - `minecraft:end_portal`
-    - `minecraft:nether_portal`
-    - `minecraft:repeating_command_block`
+The light level is skipped if:
 
-- The target block is not opaque and visually transparent.
-    - Examples Excluded:
-        - `minecraft:glass`
-        - `minecraft:ice`
-    - Examples Not Excluded:
-        - `minecraft:glowstone`
-        - `minecraft:packed_ice`
-
-- The target block does not have a full square top surface.
-    - Examples Excluded:
-        - bottom slabs
-        - right-side-up stairs
-    - Examples Not Excluded:
-        - top slabs
-        - up-side-down stairs
-
-- A block above the target block has a collision shape.
-    - Examples Excluded:
-        - `minecraft:ladder`
-        - `minecraft:snow` (layers count >= 2)
-    - Examples Not Excluded:
-        - `minecraft:vine`
-        - `minecraft:snow` (layers count = 1)
+- The floor is in `block.blacklist`, even if it is also in `block.whitelist`.
+- The floor fails the mob's spawn check and is not in `block.whitelist`.
+- The block at the mob's feet has a collision shape.
+- The block at the mob's feet or head fails Minecraft's empty spawn block check.
 
 ### Caching
 
@@ -152,7 +118,17 @@ This mod does not render the light level for a target block that is invisible to
 
 ## Configuration
 
-You can customize the mod behavior via `config/light-level-2025.yaml`.
+### Mod Menu
+
+![Light Level 2025 settings opened from Mod Menu](https://raw.githubusercontent.com/dark-lion-jp/light-level-2025/refs/heads/main/src/main/resources/assets/light_level_2025/screenshot-for-mod-menu.png)
+
+With [Mod Menu](https://modrinth.com/mod/modmenu) installed, open Mods, select Light Level 2025, and
+press the settings button. Save writes the changes to `config/light-level-2025.yaml` and applies
+them immediately. Cancel discards your edits.
+
+You can also customize the mod behavior via `config/light-level-2025.yaml`.
+
+### Options
 
 - `render_distance`
     - `horizontal`: Maximum horizontal distance for rendering
@@ -161,21 +137,10 @@ You can customize the mod behavior via `config/light-level-2025.yaml`.
         - Default: `4`
 
 - `block`
-    - `blacklist`: Blocks to exclude from rendering
-        - Default:
-            - `minecraft:air`
-            - `minecraft:barrier`
-            - `minecraft:bedrock`
-            - `minecraft:chain_command_block`
-            - `minecraft:command_block`
-            - `minecraft:end_portal`
-            - `minecraft:nether_portal`
-            - `minecraft:repeating_command_block`
-    - `whitelist`: Blocks to include in rendering
-        - Default:
-            - `minecraft:mud`
-            - `minecraft:slime_block`
-            - `minecraft:soul_sand`
+    - `blacklist`: Never show light levels above these blocks
+        - Default: `[]`
+    - `whitelist`: Skip only the floor spawn check for these blocks
+        - Default: `[]`
 
 - `text`
     - `color`:
