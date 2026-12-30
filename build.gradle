@@ -17,6 +17,14 @@ repositories {
     // See https://docs.gradle.org/current/userguide/declaring_repositories.html
     // for more information about repositories.
 
+    maven {
+        name = 'TerraformersMC'
+        url = 'https://maven.terraformersmc.com/releases/'
+        content {
+            includeGroup('com.terraformersmc')
+        }
+    }
+
     if (System.getProperty('os.name') == 'Linux' && System.getProperty('os.arch') in ['aarch64', 'arm64']) {
         // Preempt Loom's ARM64 rule that routes every LWJGL dependency exclusively to Central.
         // The Minecraft FreeType fork is available through Loom's Mojang repository.
@@ -41,8 +49,10 @@ dependencies {
     //modImplementation -> Implementation : no remapping
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-    // Fabric API. This is technically optional, but you probably want it anyway.
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    // Mod Menu is optional. Compile against its API without bundling it.
+    compileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
+        transitive = false
+    }
 
     // YamlBeans
     implementation "com.esotericsoftware.yamlbeans:yamlbeans:${project.yaml_beans_version}"
