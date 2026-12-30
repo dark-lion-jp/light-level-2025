@@ -358,7 +358,8 @@ public class LLConfigScreen extends Screen {
             .withStyle(ChatFormatting.DARK_GRAY))
         .setTextColor(TEXT_COLOR)
         .build(font, ROW_WIDTH, LIST_HEIGHT, label(key));
-    addField(new Field<>(key, getter, setter, ids -> String.join("\n", ids),
+    addField(new Field<>(key, getter, setter, ids ->
+        String.join("\n", ids.stream().map(id -> id == null ? " " : id).toList()),
         text -> parseBlockList(text, previous),
         box, box::getValue, value -> {
           box.setValue(value);
@@ -379,6 +380,10 @@ public class LLConfigScreen extends Screen {
     for (int i = 0; i < lines.length; i++) {
       String trimmed = lines[i].trim();
       if (trimmed.isEmpty()) {
+        // Keep an existing empty YAML entry, but let clearing the field remove it.
+        if (!lines[i].isEmpty() && previous.contains(null)) {
+          ids.add(null);
+        }
         continue;
       }
       if (previous.contains(trimmed)) {
