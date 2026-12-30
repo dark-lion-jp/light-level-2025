@@ -4,23 +4,22 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState;
-import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionContext;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -34,9 +33,13 @@ public class LLWorldRenderer {
   private static Config config;
 
   private static final List<BlockCached> blocksCached = new ArrayList<>();
-  private static final RenderStateDataKey<List<LabelRenderState>> LIGHT_LEVELS =
-      RenderStateDataKey.create(() -> "light-level-2025:light-levels");
   private static int frameCounter = 0;
+
+  /** Makes the next extraction rebuild the cached labels, e.g. after the settings changed. */
+  static void requestRefresh() {
+    // extract() increments the counter before comparing it with the configured interval.
+    frameCounter = Integer.MAX_VALUE - 1;
+  }
 
   /**
    * Represents a cached block with its light level text properties.
@@ -211,13 +214,25 @@ public class LLWorldRenderer {
   }
 
   /**
+   * Returns the label snapshot attached to a level render state, or null when there is none.
+   *
+   * @param levelState The level render state of the current frame.
+   * @return The immutable labels written by {@link #extract}, or null.
+   */
+  @SuppressWarnings("unchecked") // Only extract() writes the attachment, always with labels.
+  private static List<LabelRenderState> getLabels(LevelRenderState levelState) {
+    return (List<LabelRenderState>) ((LightLevelRenderState) levelState)
+        .light_level_2025$getLabels();
+  }
+
+  /**
    * Extracts light levels while the world and camera may be safely accessed.
    *
-   * @param worldRenderContext The world extraction context provided by Fabric.
+   * @param levelState The level render state that was just extracted for this frame.
    */
-  public static void extract(LevelExtractionContext worldRenderContext) {
-    FabricRenderState renderState = (FabricRenderState) worldRenderContext.levelState();
-    renderState.setData(LIGHT_LEVELS, null);
+  public static void extract(LevelRenderState levelState) {
+    LightLevelRenderState renderState = (LightLevelRenderState) levelState;
+    renderState.light_level_2025$setLabels(null);
     if (!LightLevel2025.isEnabled()) {
       return;
     }
@@ -231,11 +246,11 @@ public class LLWorldRenderer {
     config = LightLevel2025.getConfig();
     Level world = client.level;
     Optional<Frustum> frustum = Optional.ofNullable(
-        worldRenderContext.levelState().cameraRenderState.cullFrustum);
+        levelState.cameraRenderState.cullFrustum);
     Font gameTextRenderer = client.font;
     Player player = client.player;
     BlockPos playerPosition = player.blockPosition();
-    Vec3 cameraPosition = worldRenderContext.levelState().cameraRenderState.pos;
+    Vec3 cameraPosition = levelState.cameraRenderState.pos;
 
     frameCounter++;
     // Update cached render targets at a configured interval.
@@ -257,26 +272,29 @@ public class LLWorldRenderer {
     }
 
     // Publish an immutable snapshot; drawing must not read the live world or mutable cache.
-    renderState.setData(LIGHT_LEVELS, List.copyOf(labels));
+    renderState.light_level_2025$setLabels(List.copyOf(labels));
   }
 
-  /** Queues extracted labels after entity submissions at COLLECT_SUBMITS in 26.3. */
-  public static void render(LevelRenderContext worldRenderContext) {
-    List<LabelRenderState> labels = ((FabricRenderState) worldRenderContext.levelState())
-        .getData(LIGHT_LEVELS);
-    PoseStack matrices = worldRenderContext.poseStack();
+  /**
+   * Queues extracted labels after entity submissions, at the end of the level's submit collection.
+   *
+   * @param levelState  The level render state holding the extracted labels.
+   * @param matrices    The level's pose stack for these submissions.
+   * @param submitNodes The collector for queued text rendering.
+   */
+  public static void render(LevelRenderState levelState, PoseStack matrices,
+      SubmitNodeCollector submitNodes) {
+    List<LabelRenderState> labels = getLabels(levelState);
     if (labels == null || matrices == null) {
       return;
     }
 
-    Vec3 cameraPosition = worldRenderContext.levelState().cameraRenderState.pos;
+    Vec3 cameraPosition = levelState.cameraRenderState.pos;
     matrices.pushPose();
     // Translate the rendering origin to the camera's position for correct world-space rendering.
     matrices.translate(-cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
 
-    SubmitNodeCollector submitNodes = worldRenderContext.submitNodeCollector();
-    Quaternionf cameraRotation = new Quaternionf(
-        worldRenderContext.levelState().cameraRenderState.orientation);
+    Quaternionf cameraRotation = new Quaternionf(levelState.cameraRenderState.orientation);
     // Draw all cached light level texts.
     for (LabelRenderState label : labels) {
       drawLightLevelText(
@@ -300,11 +318,12 @@ public class LLWorldRenderer {
    * @param cameraPosition    The current position of the camera.
    * @param positionToCheck   The block position to check for rendering.
    * @param blockStateToCheck The block state at the position to check.
+   * @param mob               The mob used for spawn checks in this dimension.
    * @return True if the light level should be rendered, false otherwise.
    */
   private static boolean shouldRenderLightLevel(Level world, Player player,
       Optional<Frustum> frustum, Vec3 cameraPosition, BlockPos positionToCheck,
-      BlockState blockStateToCheck) {
+      BlockState blockStateToCheck, EntityType<?> mob) {
     BlockPos positionBelow = positionToCheck.below();
     BlockState blockStateBelow = world.getBlockState(positionBelow);
     Block blockBelow = blockStateBelow.getBlock();
@@ -314,8 +333,20 @@ public class LLWorldRenderer {
       return false;
     }
 
-    // Do not render if the current position is not air-like (i.e., has a collision shape).
-    if (!blockStateToCheck.getCollisionShape(world, positionToCheck).isEmpty()) {
+    if (!config.getBlockWhitelist().contains(blockBelow)
+        && !blockStateBelow.isValidSpawn(world, positionBelow, mob)) {
+      return false;
+    }
+
+    if (!blockStateToCheck.getCollisionShape(world, positionToCheck).isEmpty()
+        || !NaturalSpawner.isValidEmptySpawnBlock(world, positionToCheck, blockStateToCheck,
+            blockStateToCheck.getFluidState(), mob)) {
+      return false;
+    }
+
+    BlockPos head = positionToCheck.above();
+    BlockState headState = world.getBlockState(head);
+    if (!NaturalSpawner.isValidEmptySpawnBlock(world, head, headState, headState.getFluidState(), mob)) {
       return false;
     }
 
@@ -352,35 +383,17 @@ public class LLWorldRenderer {
       return false;
     }
 
-    // Allow rendering for specific blocks below that are whitelisted, regardless of their opacity.
-    if (config.getBlockWhitelist().contains(blockBelow)) {
-      return true;
-    }
+    return true;
+  }
 
-    // Only render if the block below is opaque, typically allowing mob spawning.
-    if (!blockStateBelow.canOcclude()) {
-      return false;
+  private static EntityType<?> spawnMob(Level world) {
+    if (world.dimension().equals(Level.NETHER)) {
+      return EntityType.MAGMA_CUBE;
     }
-
-    // Check if the block below has a full upward-facing surface, essential for mob spawning.
-    VoxelShape collisionShapeBelow = blockStateBelow.getCollisionShape(world, positionBelow);
-    if (!collisionShapeBelow.isEmpty()) {
-      // Check all four corners of the top surface.
-      for (int x = 0; x <= 1; x++) {
-        for (int z = 0; z <= 1; z++) {
-          Vec3 point = new Vec3(x, 1, z); // Points at the top corners of the block's local space
-          Optional<Vec3> pointClosest = collisionShapeBelow.closestPointTo(point);
-          // If the closest point on the collision shape isn't the corner itself,
-          // it indicates a non-full surface.
-          if (pointClosest.isEmpty() || !pointClosest.get().equals(point)) {
-            return false;
-          }
-        }
-      }
-      return true;
+    if (world.dimension().equals(Level.END)) {
+      return EntityType.ENDERMAN;
     }
-
-    return false;
+    return EntityType.ZOMBIE;
   }
 
   /**
@@ -401,6 +414,7 @@ public class LLWorldRenderer {
       Font textRenderer, BlockPos playerPosition, Vec3 cameraPosition,
       boolean shouldShowBothValues) {
     blocksCached.clear();
+    EntityType<?> mob = spawnMob(world);
 
     BlockPos.MutableBlockPos positionToRenderAt = new BlockPos.MutableBlockPos();
     int renderRangeHorizontal = config.render_distance.horizontal;
@@ -429,7 +443,7 @@ public class LLWorldRenderer {
           BlockState blockStateRenderAt = world.getBlockState(positionToRenderAt);
           // Check if the light level should be rendered at this position based on various criteria.
           if (!shouldRenderLightLevel(world, player, frustum, cameraPosition, positionToRenderAt,
-              blockStateRenderAt)) {
+              blockStateRenderAt, mob)) {
             continue;
           }
 
