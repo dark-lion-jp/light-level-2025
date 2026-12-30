@@ -10,8 +10,9 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.VertexConsumerProvider;
-import net.minecraft.client.render.state.CameraRenderState;
+import net.minecraft.client.render.state.WorldRenderState;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.Identifier;
@@ -21,6 +22,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.LightType;
 import net.minecraft.world.RaycastContext;
+import net.minecraft.world.SpawnHelper;
 import net.minecraft.world.World;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -69,7 +71,7 @@ public class LLWorldRenderer {
   private static void drawLightLevelText(
       MatrixStack matrices,
       TextRenderer textRenderer,
-      VertexConsumerProvider.Immediate bufferSource,
+      VertexConsumerProvider bufferSource,
       BlockPos positionToDraw,
       Quaternionf cameraRotation,
       String textToDraw,
@@ -211,14 +213,14 @@ public class LLWorldRenderer {
     }
   }
 
-  /**
-   * Renders the light levels around the player. This is the main rendering entry point.
-   *
-   * @param matrices The world rendering matrix stack.
-   * @param camera The camera state for this frame.
-   * @param viewFrustum The current view frustum.
-   */
-  public static void render(MatrixStack matrices, CameraRenderState camera, Frustum viewFrustum) {
+  static void requestRefresh() {
+    frameCounter = Integer.MAX_VALUE - 1;
+  }
+
+  /** Extracts light levels while the world and camera may be safely accessed. */
+  public static void extract(WorldRenderState state, Frustum cameraFrustum) {
+    LightLevelRenderState labels = (LightLevelRenderState) state;
+    labels.light_level_2025$setLabels(null);
     if (!LightLevel2025.isEnabled()) {
       return;
     }
@@ -231,11 +233,11 @@ public class LLWorldRenderer {
 
     config = LightLevel2025.getConfig();
     World world = client.world;
-    Optional<Frustum> frustum = Optional.ofNullable(viewFrustum);
+    Optional<Frustum> frustum = Optional.ofNullable(cameraFrustum);
     TextRenderer gameTextRenderer = client.textRenderer;
     PlayerEntity player = client.player;
     BlockPos playerPosition = player.getBlockPos();
-    Vec3d cameraPosition = camera.pos;
+    Vec3d cameraPosition = state.cameraRenderState.pos;
 
     frameCounter++;
     // Update cached render targets at a configured interval.
@@ -246,15 +248,30 @@ public class LLWorldRenderer {
       frameCounter = 0;
     }
 
+    // Publish an immutable snapshot; drawing must not read the live world or mutable cache.
+    labels.light_level_2025$setLabels(List.copyOf(blocksCached));
+  }
+
+  /** Draws the extracted labels before block entity submission. */
+  @SuppressWarnings("unchecked")
+  public static void render(WorldRenderState state, MatrixStack matrices,
+      VertexConsumerProvider bufferSource) {
+    List<BlockCached> blocks = (List<BlockCached>)
+        ((LightLevelRenderState) state).light_level_2025$getLabels();
+    if (blocks == null || matrices == null) {
+      return;
+    }
+
+    TextRenderer gameTextRenderer = MinecraftClient.getInstance().textRenderer;
+    Vec3d cameraPosition = state.cameraRenderState.pos;
     matrices.push();
     // Translate the rendering origin to the camera's position for correct world-space rendering.
     matrices.translate(-cameraPosition.x, -cameraPosition.y, -cameraPosition.z);
 
-    VertexConsumerProvider.Immediate bufferSource = client.getBufferBuilders()
-        .getEntityVertexConsumers();
-    Quaternionf cameraRotation = new Quaternionf(camera.orientation);
+    Quaternionf cameraRotation = new Quaternionf(
+        state.cameraRenderState.orientation);
     // Draw all cached light level texts.
-    for (BlockCached target : blocksCached) {
+    for (BlockCached target : blocks) {
       drawLightLevelText(
           matrices,
           gameTextRenderer,
@@ -281,11 +298,12 @@ public class LLWorldRenderer {
    * @param cameraPosition    The current position of the camera.
    * @param positionToCheck   The block position to check for rendering.
    * @param blockStateToCheck The block state at the position to check.
+   * @param mob               The mob used for spawn checks in this dimension.
    * @return True if the light level should be rendered, false otherwise.
    */
   private static boolean shouldRenderLightLevel(World world, PlayerEntity player,
       Optional<Frustum> frustum, Vec3d cameraPosition, BlockPos positionToCheck,
-      BlockState blockStateToCheck) {
+      BlockState blockStateToCheck, EntityType<?> mob) {
     BlockPos positionBelow = positionToCheck.down();
     BlockState blockStateBelow = world.getBlockState(positionBelow);
     Block blockBelow = blockStateBelow.getBlock();
@@ -295,8 +313,20 @@ public class LLWorldRenderer {
       return false;
     }
 
-    // Do not render if the current position is not air-like (i.e., has a collision shape).
-    if (!blockStateToCheck.getCollisionShape(world, positionToCheck).isEmpty()) {
+    if (!config.getBlockWhitelist().contains(blockBelow)
+        && !blockStateBelow.allowsSpawning(world, positionBelow, mob)) {
+      return false;
+    }
+
+    if (!blockStateToCheck.getCollisionShape(world, positionToCheck).isEmpty()
+        || !SpawnHelper.isClearForSpawn(world, positionToCheck, blockStateToCheck,
+            blockStateToCheck.getFluidState(), mob)) {
+      return false;
+    }
+
+    BlockPos head = positionToCheck.up();
+    BlockState headState = world.getBlockState(head);
+    if (!SpawnHelper.isClearForSpawn(world, head, headState, headState.getFluidState(), mob)) {
       return false;
     }
 
@@ -333,35 +363,17 @@ public class LLWorldRenderer {
       return false;
     }
 
-    // Allow rendering for specific blocks below that are whitelisted, regardless of their opacity.
-    if (config.getBlockWhitelist().contains(blockBelow)) {
-      return true;
-    }
+    return true;
+  }
 
-    // Only render if the block below is opaque, typically allowing mob spawning.
-    if (!blockStateBelow.isOpaque()) {
-      return false;
+  private static EntityType<?> spawnMob(World world) {
+    if (world.getRegistryKey().equals(World.NETHER)) {
+      return EntityType.MAGMA_CUBE;
     }
-
-    // Check if the block below has a full upward-facing surface, essential for mob spawning.
-    VoxelShape collisionShapeBelow = blockStateBelow.getCollisionShape(world, positionBelow);
-    if (!collisionShapeBelow.isEmpty()) {
-      // Check all four corners of the top surface.
-      for (int x = 0; x <= 1; x++) {
-        for (int z = 0; z <= 1; z++) {
-          Vec3d point = new Vec3d(x, 1, z); // Points at the top corners of the block's local space
-          Optional<Vec3d> pointClosest = collisionShapeBelow.getClosestPointTo(point);
-          // If the closest point on the collision shape isn't the corner itself,
-          // it indicates a non-full surface.
-          if (pointClosest.isEmpty() || !pointClosest.get().equals(point)) {
-            return false;
-          }
-        }
-      }
-      return true;
+    if (world.getRegistryKey().equals(World.END)) {
+      return EntityType.ENDERMAN;
     }
-
-    return false;
+    return EntityType.ZOMBIE;
   }
 
   /**
@@ -382,6 +394,7 @@ public class LLWorldRenderer {
       TextRenderer textRenderer, BlockPos playerPosition, Vec3d cameraPosition,
       boolean shouldShowBothValues) {
     blocksCached.clear();
+    EntityType<?> mob = spawnMob(world);
 
     BlockPos.Mutable positionToRenderAt = new BlockPos.Mutable();
     int renderRangeHorizontal = config.render_distance.horizontal;
@@ -410,7 +423,7 @@ public class LLWorldRenderer {
           BlockState blockStateRenderAt = world.getBlockState(positionToRenderAt);
           // Check if the light level should be rendered at this position based on various criteria.
           if (!shouldRenderLightLevel(world, player, frustum, cameraPosition, positionToRenderAt,
-              blockStateRenderAt)) {
+              blockStateRenderAt, mob)) {
             continue;
           }
 
