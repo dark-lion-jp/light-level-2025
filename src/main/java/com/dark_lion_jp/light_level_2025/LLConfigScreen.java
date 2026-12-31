@@ -21,7 +21,9 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.widget.EditBoxWidget;
-import net.minecraft.client.gui.widget.ContainerWidget;
+import net.minecraft.client.gui.ParentElement;
+import net.minecraft.client.gui.navigation.GuiNavigation;
+import net.minecraft.client.gui.navigation.GuiNavigationPath;
 import net.minecraft.client.gui.widget.ScrollableWidget;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.widget.TextWidget;
@@ -168,7 +170,9 @@ public class LLConfigScreen extends Screen {
 
   // 1.21.5 has no ScrollableLayoutWidget. Move the controls with the layout so mouse
   // coordinates and tooltips follow their visible positions.
-  private static final class SettingsList extends ContainerWidget {
+  private static final class SettingsList extends ClickableWidget implements ParentElement {
+    private Element focusedChild;
+    private boolean dragging;
     private final DirectionalLayoutWidget content;
     private final List<ClickableWidget> controls = new ArrayList<>();
 
@@ -214,7 +218,7 @@ public class LLConfigScreen extends Screen {
       }
 
       @Override
-      public void renderWidget(DrawContext graphics, int mouseX, int mouseY, float delta) {
+      public void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
         content.setPosition(getX(), getY() - (int) getScrollY());
         renderOverlay(graphics);
       }
@@ -240,28 +244,54 @@ public class LLConfigScreen extends Screen {
       if (!isMouseOver(x, y)) {
         return false;
       }
-      if (x >= scrollbar.getRight() && scrollbar.mouseClicked(x, y, button)) {
+      if (x >= scrollbar.getX() + scrollbar.getWidth() && scrollbar.mouseClicked(x, y, button)) {
         setFocused(scrollbar);
         return true;
       }
-      return super.mouseClicked(x, y, button);
+      return ParentElement.super.mouseClicked(x, y, button);
     }
 
     @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
       return scrollbar.mouseDragged(x, y, button, dx, dy)
-          || super.mouseDragged(x, y, button, dx, dy);
+          || ParentElement.super.mouseDragged(x, y, button, dx, dy);
     }
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
       scrollbar.mouseReleased(x, y, button);
-      return super.mouseReleased(x, y, button);
+      return ParentElement.super.mouseReleased(x, y, button);
+    }
+
+    @Override
+    public boolean isDragging() {
+      return dragging;
+    }
+
+    @Override
+    public void setDragging(boolean dragging) {
+      this.dragging = dragging;
+    }
+
+    @Override
+    public GuiNavigationPath getNavigationPath(GuiNavigation navigation) {
+      return ParentElement.super.getNavigationPath(navigation);
+    }
+
+    @Override
+    public Element getFocused() {
+      return focusedChild;
     }
 
     @Override
     public void setFocused(Element child) {
-      super.setFocused(child);
+      if (focusedChild != null) {
+        focusedChild.setFocused(false);
+      }
+      focusedChild = child;
+      if (child != null) {
+        child.setFocused(true);
+      }
       if (child instanceof ClickableWidget widget) {
         int top = widget.getY() - getY();
         int bottom = top + widget.getHeight() - getHeight();
@@ -270,11 +300,12 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    protected void renderWidget(DrawContext graphics, int mouseX, int mouseY, float delta) {
-      scrollbar.renderWidget(graphics, mouseX, mouseY, delta);
-      graphics.enableScissor(getX(), getY(), getRight(), getBottom());
+    protected void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
+      scrollbar.renderButton(graphics, mouseX, mouseY, delta);
+      int bottom = getY() + getHeight();
+      graphics.enableScissor(getX(), getY(), getX() + getWidth(), bottom);
       for (ClickableWidget control : controls) {
-        if (control.getBottom() > getY() && control.getY() < getBottom()) {
+        if (control.getY() + control.getHeight() > getY() && control.getY() < bottom) {
           control.render(graphics, mouseX, mouseY, delta);
         }
       }
@@ -608,7 +639,7 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    protected void renderWidget(DrawContext graphics, int mouseX, int mouseY, float delta) {
+    protected void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
       int x = getX();
       int y = getY();
       int right = x + getWidth();
@@ -648,7 +679,7 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    protected void renderWidget(DrawContext graphics, int mouseX, int mouseY, float delta) {
+    protected void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
       List<OrderedText> lines = textRenderer.wrapLines(getMessage(), getWidth());
       for (int i = 0; i < Math.min(2, lines.size()); i++) {
         graphics.drawCenteredTextWithShadow(textRenderer, lines.get(i), getX() + getWidth() / 2,
