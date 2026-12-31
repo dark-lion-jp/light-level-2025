@@ -310,7 +310,7 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    protected void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
+    public void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
       scrollbar.renderButton(graphics, mouseX, mouseY, delta);
       int bottom = getY() + getHeight();
       graphics.enableScissor(getX(), getY(), getX() + getWidth(), bottom);
@@ -650,7 +650,7 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    protected void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
+    public void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
       int x = getX();
       int y = getY();
       int right = x + getWidth();
@@ -690,7 +690,7 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    protected void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
+    public void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
       List<OrderedText> lines = textRenderer.wrapLines(getMessage(), getWidth());
       for (int i = 0; i < Math.min(2, lines.size()); i++) {
         graphics.drawCenteredTextWithShadow(textRenderer, lines.get(i), getX() + getWidth() / 2,
