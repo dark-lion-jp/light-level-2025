@@ -18,7 +18,7 @@ public class LevelRendererMixin {
   // In 1.21.1 the tripwire layer ends that pass in both graphics paths, before particles.
   private static final String RENDER_LAYER = "Lnet/minecraft/client/render/WorldRenderer;"
       + "renderLayer(Lnet/minecraft/client/render/RenderLayer;"
-      + "Lnet/minecraft/client/util/math/MatrixStack;DDDLorg/joml/Matrix4f;)V";
+      + "Lnet/minecraft/client/util/math/MatrixStack;DDDLnet/minecraft/util/math/Matrix4f;)V";
 
   @Inject(method = "render", at = {
       @At(value = "INVOKE", target = RENDER_LAYER, ordinal = 4, shift = At.Shift.AFTER),

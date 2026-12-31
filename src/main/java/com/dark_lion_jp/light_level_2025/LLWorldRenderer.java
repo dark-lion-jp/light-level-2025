@@ -24,8 +24,8 @@ import net.minecraft.world.LightType;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.SpawnHelper;
 import net.minecraft.world.World;
-import org.joml.Matrix4f;
-import org.joml.Quaternionf;
+import net.minecraft.util.math.Matrix4f;
+import net.minecraft.util.math.Quaternion;
 
 public class LLWorldRenderer {
 
@@ -73,7 +73,7 @@ public class LLWorldRenderer {
       TextRenderer textRenderer,
       VertexConsumerProvider.Immediate bufferSource,
       BlockPos positionToDraw,
-      Quaternionf cameraRotation,
+      Quaternion cameraRotation,
       String textToDraw,
       float textScale,
       int textColor,
@@ -96,20 +96,16 @@ public class LLWorldRenderer {
     matrices.scale(-textScale, -textScale, -textScale);
 
     // Draw the text with shadow.
-    float textWidth = textRenderer.getWidth(textToDraw);
+    float x = -textRenderer.getWidth(textToDraw) / 2.0f;
+    float y = -textRenderer.fontHeight / 2.0f;
     Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
-    textRenderer.draw(
-        textToDraw,
-        -textWidth / 2.0f,
-        -textRenderer.fontHeight / 2.0f,
-        textColor,
-        true,
-        positionMatrix,
-        bufferSource,
-        false, // seeThrough
-        0,
-        LightmapTextureManager.MAX_LIGHT_COORDINATE
-    );
+    // 1.19.2 adds 0.03 directly to camera Z. Apply it in scaled text space as in 1.19.3.
+    int shadowColor = (textColor & 0xFF000000) | ((textColor & 0xFCFCFC) >>> 2);
+    textRenderer.draw(textToDraw, x + 1, y + 1, shadowColor, false, positionMatrix,
+        bufferSource, false, 0, LightmapTextureManager.MAX_LIGHT_COORDINATE);
+    positionMatrix.multiplyByTranslation(0, 0, 0.03f);
+    textRenderer.draw(textToDraw, x, y, textColor, false, positionMatrix,
+        bufferSource, false, 0, LightmapTextureManager.MAX_LIGHT_COORDINATE);
 
     matrices.pop();
   }
@@ -255,7 +251,7 @@ public class LLWorldRenderer {
 
     VertexConsumerProvider.Immediate bufferSource = client.getBufferBuilders()
         .getEntityVertexConsumers();
-    Quaternionf cameraRotation = new Quaternionf(camera.getRotation());
+    Quaternion cameraRotation = new Quaternion(camera.getRotation());
     // Draw all cached light level texts.
     for (BlockCached target : blocksCached) {
       drawLightLevelText(

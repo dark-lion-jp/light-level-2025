@@ -24,13 +24,10 @@ import net.minecraft.client.gui.widget.EditBoxWidget;
 import net.minecraft.client.gui.ParentElement;
 import net.minecraft.client.gui.widget.ScrollableWidget;
 import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.widget.TextWidget;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.GridWidget;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.registry.Registries;
+import net.minecraft.util.registry.Registry;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -69,7 +66,8 @@ public class LLConfigScreen extends Screen {
   private final Screen parent;
   private final Config original;
   private static final int HEADER_HEIGHT = 36;
-  private final GridWidget footerGrid = new GridWidget();
+  private ButtonWidget resetButton;
+  private ButtonWidget cancelButton;
   private final List<Field<?>> fields = new ArrayList<>();
   private SettingsList scrollArea;
   private CyclingButtonWidget<Boolean> hideSafeButton;
@@ -90,18 +88,18 @@ public class LLConfigScreen extends Screen {
     if (scrollArea == null) {
       createControls();
     }
-    TextWidget header = addDrawableChild(new TextWidget(title, textRenderer));
-    header.setPos((width - header.getWidth()) / 2, (HEADER_HEIGHT - header.getHeight()) / 2);
     addDrawableChild(scrollArea);
-    forEachControl(footerGrid, this::addDrawableChild);
+    addDrawableChild(status);
+    addDrawableChild(resetButton);
+    addDrawableChild(cancelButton);
+    addDrawableChild(saveButton);
     updateStatus();
     positionControls();
   }
 
   private void createControls() {
-    GridWidget grid = new GridWidget();
-    GridWidget.Adder content = grid.createAdder(1);
-    content.getMainPositioner().alignLeft().marginBottom(4);
+    SettingsList content = new SettingsList();
+    scrollArea = content;
 
     section(content, "render_distance");
     integerField(content, "render_distance.horizontal", 0, 128,
@@ -133,7 +131,6 @@ public class LLConfigScreen extends Screen {
     hideSafe = original.text.hide_safe;
     hideSafeButton = CyclingButtonWidget.onOffBuilder(hideSafe)
         .omitKeyText()
-        .tooltip(value -> Tooltip.of(Text.translatable(KEY + "text.hide_safe.tooltip")))
         .build(0, 0, INPUT_WIDTH, 20, label("text.hide_safe"), (button, value) -> {
           hideSafe = value;
           onEdited();
@@ -144,51 +141,52 @@ public class LLConfigScreen extends Screen {
     integerField(content, "cache.update_interval_frames", 1, 1200,
         c -> c.cache.update_interval_frames, (c, v) -> c.cache.update_interval_frames = v);
 
-    scrollArea = new SettingsList(grid);
-
-    GridWidget.Adder footer = footerGrid.createAdder(1);
-    footer.getMainPositioner().alignHorizontalCenter();
-    status = footer.add(new StatusLine(textRenderer, ROW_WIDTH));
-    GridWidget buttonGrid = footer.add(new GridWidget(), footer.copyPositioner().marginTop(6));
-    GridWidget.Adder buttons = buttonGrid.createAdder(3);
-    buttons.getMainPositioner().marginRight(SPACING);
-    buttons.add(ButtonWidget.builder(Text.translatable(KEY + "reset"), b -> resetToDefaults())
-        .width(BUTTON_WIDTH)
-        .tooltip(Tooltip.of(Text.translatable(KEY + "reset.tooltip")))
-        .build());
-    buttons.add(ButtonWidget.builder(ScreenTexts.CANCEL, b -> close())
-        .width(BUTTON_WIDTH)
-        .build());
-    saveButton = buttons.add(ButtonWidget.builder(Text.translatable(KEY + "save"), b -> save())
-        .width(BUTTON_WIDTH)
-        .build(), buttons.copyPositioner().marginRight(0));
-    buttonGrid.recalculateDimensions();
+    status = new StatusLine(textRenderer, ROW_WIDTH);
+    resetButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, Text.translatable(KEY + "reset"),
+        b -> resetToDefaults());
+    cancelButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, ScreenTexts.CANCEL, b -> close());
+    saveButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, Text.translatable(KEY + "save"),
+        b -> save());
   }
 
   // Grids in 1.19.3 are widgets themselves. Register only the leaf controls for input.
-  private static void forEachControl(GridWidget grid, Consumer<ClickableWidget> action) {
-    for (Element child : grid.children()) {
-      if (child instanceof GridWidget nested) {
-        forEachControl(nested, action);
-      } else if (child instanceof ClickableWidget control) {
-        action.accept(control);
-      }
-    }
-  }
-
+  // 1.19.2 has no grids, so the list positions its controls directly.
   @Override
   public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
     renderBackground(matrices);
+    drawCenteredText(matrices, textRenderer, title, width / 2,
+        (HEADER_HEIGHT - textRenderer.fontHeight) / 2, 0xFFFFFFFF);
     super.render(matrices, mouseX, mouseY, delta);
+    Text tip = null;
+    if (resetButton.isMouseOver(mouseX, mouseY)) {
+      tip = Text.translatable(KEY + "reset.tooltip");
+    } else if (scrollArea.isMouseOver(mouseX, mouseY)) {
+      if (hideSafeButton.isMouseOver(mouseX, mouseY)) {
+        tip = Text.translatable(KEY + "text.hide_safe.tooltip");
+      }
+      for (Field<?> field : fields) {
+        if (field.widget.isMouseOver(mouseX, mouseY)) {
+          tip = field.error() == null ? field.hint : field.error();
+          break;
+        }
+      }
+    }
+    if (tip != null) {
+      renderOrderedTooltip(matrices, textRenderer.wrapLines(tip, 170), mouseX, mouseY);
+    }
   }
 
   private void positionControls() {
     status.setWidth(Math.max(ROW_WIDTH, Math.min(460, width - 20)));
-    footerGrid.recalculateDimensions();
-    footerGrid.setPos((width - footerGrid.getWidth()) / 2,
-        height - (FOOTER_HEIGHT + footerGrid.getHeight()) / 2);
+    status.x = (width - status.getWidth()) / 2;
+    status.y = height - (FOOTER_HEIGHT + status.getHeight() + 26) / 2;
+    resetButton.x = (width - 3 * BUTTON_WIDTH - 2 * SPACING) / 2;
+    cancelButton.x = resetButton.x + BUTTON_WIDTH + SPACING;
+    saveButton.x = cancelButton.x + BUTTON_WIDTH + SPACING;
+    resetButton.y = cancelButton.y = saveButton.y = status.y + status.getHeight() + 6;
     scrollArea.resize(height - HEADER_HEIGHT - FOOTER_HEIGHT);
-    scrollArea.setPos(width / 2 - ROW_WIDTH / 2, HEADER_HEIGHT);
+    scrollArea.x = width / 2 - ROW_WIDTH / 2;
+    scrollArea.y = HEADER_HEIGHT;
     scrollArea.scrollbar.refresh();
   }
 
@@ -197,15 +195,33 @@ public class LLConfigScreen extends Screen {
   private static final class SettingsList extends ClickableWidget implements ParentElement {
     private Element focusedChild;
     private boolean dragging;
-    private final GridWidget content;
     private final List<ClickableWidget> controls = new ArrayList<>();
+    private int contentHeight;
 
-    SettingsList(GridWidget content) {
+    SettingsList() {
       super(0, 0, ROW_WIDTH + 10, 0, Text.empty());
-      this.content = content;
-      content.recalculateDimensions();
-      forEachControl(content, controls::add);
     }
+
+    void add(ClickableWidget... row) {
+      int rowHeight = 0;
+      for (ClickableWidget control : row) {
+        rowHeight = Math.max(rowHeight, control.getHeight());
+      }
+      int left = 0;
+      for (ClickableWidget control : row) {
+        controls.add(control);
+        int dx = left;
+        int dy = contentHeight + (rowHeight - control.getHeight()) / 2;
+        positions.add(scroll -> {
+          control.x = x + dx;
+          control.y = y + dy - scroll;
+        });
+        left += control.getWidth() + SPACING;
+      }
+      contentHeight += rowHeight + 4;
+    }
+
+    private final List<IntConsumer> positions = new ArrayList<>();
 
     void resize(int height) {
       this.height = height;
@@ -225,19 +241,20 @@ public class LLConfigScreen extends Screen {
       }
 
       void refresh() {
-        setPos(SettingsList.this.getX(), SettingsList.this.getY());
+        x = SettingsList.this.x;
+        y = SettingsList.this.y;
         height = SettingsList.this.getHeight();
         setScrollY(getScrollY());
       }
 
       @Override
       protected int getContentsHeight() {
-        return content.getHeight();
+        return contentHeight;
       }
 
       @Override
       protected int getMaxScrollY() {
-        return Math.max(0, content.getHeight() - getHeight());
+        return Math.max(0, contentHeight - getHeight());
       }
 
       @Override
@@ -252,7 +269,9 @@ public class LLConfigScreen extends Screen {
 
       @Override
       public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-        content.setPos(getX(), getY() - (int) getScrollY());
+        for (IntConsumer position : positions) {
+          position.accept((int) getScrollY());
+        }
         renderOverlay(matrices);
       }
 
@@ -260,7 +279,7 @@ public class LLConfigScreen extends Screen {
       protected void renderContents(MatrixStack matrices, int mouseX, int mouseY, float delta) {}
 
       @Override
-      protected void appendClickableNarrations(NarrationMessageBuilder output) {}
+      public void appendNarrations(NarrationMessageBuilder output) {}
 
       void scrollBy(int delta) {
         setScrollY(getScrollY() + delta);
@@ -277,7 +296,7 @@ public class LLConfigScreen extends Screen {
       if (!isMouseOver(x, y)) {
         return false;
       }
-      if (x >= scrollbar.getX() + scrollbar.getWidth() && scrollbar.mouseClicked(x, y, button)) {
+      if (x >= scrollbar.x + scrollbar.getWidth() && scrollbar.mouseClicked(x, y, button)) {
         setFocused(scrollbar);
         return true;
       }
@@ -320,7 +339,7 @@ public class LLConfigScreen extends Screen {
     public void setFocused(Element child) {
       focusedChild = child;
       if (child instanceof ClickableWidget widget) {
-        int top = widget.getY() - getY();
+        int top = widget.y - y;
         int bottom = top + widget.getHeight() - getHeight();
         scrollbar.scrollBy(top < 0 ? top : Math.max(0, bottom));
       }
@@ -329,10 +348,10 @@ public class LLConfigScreen extends Screen {
     @Override
     public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
       scrollbar.renderButton(matrices, mouseX, mouseY, delta);
-      int bottom = getY() + getHeight();
-      enableScissor(getX(), getY(), getX() + getWidth(), bottom);
+      int bottom = y + getHeight();
+      enableScissor(x, y, x + getWidth(), bottom);
       for (ClickableWidget control : controls) {
-        if (control.getY() + control.getHeight() > getY() && control.getY() < bottom) {
+        if (control.y + control.getHeight() > y && control.y < bottom) {
           control.render(matrices, mouseX, mouseY, delta);
         }
       }
@@ -340,7 +359,7 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    protected void appendClickableNarrations(NarrationMessageBuilder output) {
+    public void appendNarrations(NarrationMessageBuilder output) {
       if (getFocused() instanceof ClickableWidget widget) {
         widget.appendNarrations(output);
       }
@@ -440,28 +459,50 @@ public class LLConfigScreen extends Screen {
     return Text.translatable(KEY + key);
   }
 
-  private void section(GridWidget.Adder content, String key) {
+  private void section(SettingsList content, String key) {
+    content.contentHeight += 6;
     content.add(new TextWidget(ROW_WIDTH, 16,
-            Text.translatable(KEY + "section." + key).formatted(Formatting.BOLD), textRenderer),
-        content.copyPositioner().marginTop(6));
+        Text.translatable(KEY + "section." + key).formatted(Formatting.BOLD)));
   }
 
-  private void row(GridWidget.Adder content, String key, ClickableWidget... inputs) {
-    GridWidget grid = content.add(new GridWidget());
-    GridWidget.Adder row = grid.createAdder(1 + inputs.length);
-    row.getMainPositioner().alignVerticalCenter();
+  private void row(SettingsList content, String key, ClickableWidget... inputs) {
     // Fixed width keeps the inputs in one column; longer labels are clipped.
-    row.add(new TextWidget(LABEL_WIDTH, 20, label(key), textRenderer));
-    for (ClickableWidget input : inputs) {
-      row.add(input, row.copyPositioner().marginLeft(SPACING));
+    ClickableWidget[] row = new ClickableWidget[inputs.length + 1];
+    row[0] = new TextWidget(LABEL_WIDTH, 20, label(key));
+    System.arraycopy(inputs, 0, row, 1, inputs.length);
+    content.add(row);
+  }
+
+  private final class TextWidget extends ClickableWidget {
+    TextWidget(int width, int height, Text text) {
+      super(0, 0, width, height, text);
+      active = false;
     }
-    grid.recalculateDimensions();
+
+    @Override
+    public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+      OrderedText line = net.minecraft.util.Language.getInstance()
+          .reorder(textRenderer.trimToWidth(getMessage(), width));
+      drawCenteredTextWithShadow(matrices, textRenderer, line, x + width / 2,
+          y + (height - textRenderer.fontHeight) / 2, 0xFFFFFFFF);
+    }
+
+    @Override
+    public void appendNarrations(NarrationMessageBuilder output) {
+      output.put(NarrationPart.TITLE, getMessage());
+    }
   }
 
   private TextFieldWidget editBox(String key, int width, Text hint) {
-    TextFieldWidget box = new TextFieldWidget(textRenderer, 0, 0, width, 20, label(key));
+    TextFieldWidget box = new TextFieldWidget(textRenderer, 0, 0, width, 20, label(key)) {
+      @Override
+      public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+        setSuggestion(getText().isEmpty() ? hint.getString() : null);
+        super.renderButton(matrices, mouseX, mouseY, delta);
+      }
+    };
     box.setMaxLength(64);
-    box.setPlaceholder(hint.copy().formatted(Formatting.DARK_GRAY));
+
     return box;
   }
 
@@ -469,7 +510,7 @@ public class LLConfigScreen extends Screen {
     return Text.translatable(KEY + "range", String.valueOf(min), String.valueOf(max));
   }
 
-  private void integerField(GridWidget.Adder content, String key, int min, int max,
+  private void integerField(SettingsList content, String key, int min, int max,
       Function<Config, Integer> getter, BiConsumer<Config, Integer> setter) {
     TextFieldWidget box = editBox(key, INPUT_WIDTH, range(min, max));
     addField(new Field<>(key, getter, setter, String::valueOf, text -> {
@@ -485,7 +526,7 @@ public class LLConfigScreen extends Screen {
     row(content, key, box);
   }
 
-  private void decimalField(GridWidget.Adder content, String key, float min, float max,
+  private void decimalField(SettingsList content, String key, float min, float max,
       Function<Config, Float> getter, BiConsumer<Config, Float> setter) {
     TextFieldWidget box = editBox(key, INPUT_WIDTH, range(min, max));
     addField(new Field<>(key, getter, setter, String::valueOf, text -> {
@@ -502,7 +543,7 @@ public class LLConfigScreen extends Screen {
     row(content, key, box);
   }
 
-  private void colorField(GridWidget.Adder content, String key,
+  private void colorField(SettingsList content, String key,
       Function<Config, Config.Hex> getter, BiConsumer<Config, Config.Hex> setter) {
     TextFieldWidget box = editBox(key, INPUT_WIDTH - SPACING - SWATCH_SIZE, Text.literal("RRGGBB"));
     ColorSwatch swatch = new ColorSwatch();
@@ -521,7 +562,7 @@ public class LLConfigScreen extends Screen {
     row(content, key, box, swatch);
   }
 
-  private void blockListField(GridWidget.Adder content, String key,
+  private void blockListField(SettingsList content, String key,
       Function<Config, Set<String>> getter, BiConsumer<Config, Set<String>> setter) {
     Set<String> previous = getter.apply(original);
     EditBoxWidget box = new EditBoxWidget(textRenderer, 0, 0, ROW_WIDTH, LIST_HEIGHT,
@@ -536,7 +577,7 @@ public class LLConfigScreen extends Screen {
         String.join("\n", ids.stream().map(id -> id == null ? " " : id).toList()),
         text -> parseBlockList(text, previous),
         box, box::getText, box::setText, color -> {}, box::setChangeListener));
-    content.add(new TextWidget(ROW_WIDTH, 12, label(key), textRenderer));
+    content.add(new TextWidget(ROW_WIDTH, 12, label(key)));
     content.add(box);
   }
 
@@ -565,7 +606,7 @@ public class LLConfigScreen extends Screen {
       if (id == null) {
         return Result.error(Text.translatable(KEY + "error.block_id", i + 1, trimmed));
       }
-      if (Registries.BLOCK.containsId(id)) {
+      if (Registry.BLOCK.containsId(id)) {
         ids.add(id.toString());
       } else {
         return Result.error(Text.translatable(KEY + "error.unknown_block", i + 1, trimmed));
@@ -604,7 +645,7 @@ public class LLConfigScreen extends Screen {
     private final Supplier<String> text;
     private final Consumer<String> setText;
     private final IntConsumer setTextColor;
-    private final Tooltip hint;
+    private final Text hint;
     private Consumer<T> onValidated = value -> {
     };
     private Result<T> result;
@@ -628,7 +669,7 @@ public class LLConfigScreen extends Screen {
       this.text = text;
       this.setText = setText;
       this.setTextColor = setTextColor;
-      this.hint = Tooltip.of(Text.translatable(KEY + key + ".tooltip"));
+      this.hint = Text.translatable(KEY + key + ".tooltip");
       listen.accept(value -> {
         validate();
         onEdited();
@@ -644,7 +685,6 @@ public class LLConfigScreen extends Screen {
       result = parser.apply(text.get());
       boolean valid = result.error() == null;
       setTextColor.accept(valid ? TEXT_COLOR : ERROR_COLOR);
-      widget.setTooltip(valid ? hint : Tooltip.of(result.error()));
       onValidated.accept(result.value());
     }
 
@@ -669,8 +709,6 @@ public class LLConfigScreen extends Screen {
 
     @Override
     public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-      int x = getX();
-      int y = getY();
       int right = x + getWidth();
       int bottom = y + getHeight();
       fill(matrices, x, y, right, bottom, 0xFFA0A0A0);
@@ -686,7 +724,7 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    protected void appendClickableNarrations(NarrationMessageBuilder output) {
+    public void appendNarrations(NarrationMessageBuilder output) {
     }
   }
 
@@ -711,13 +749,13 @@ public class LLConfigScreen extends Screen {
     public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
       List<OrderedText> lines = textRenderer.wrapLines(getMessage(), getWidth());
       for (int i = 0; i < Math.min(2, lines.size()); i++) {
-        drawCenteredTextWithShadow(matrices, textRenderer, lines.get(i), getX() + getWidth() / 2,
-            getY() + i * (textRenderer.fontHeight + 2), color);
+        drawCenteredTextWithShadow(matrices, textRenderer, lines.get(i), x + getWidth() / 2,
+            y + i * (textRenderer.fontHeight + 2), color);
       }
     }
 
     @Override
-    protected void appendClickableNarrations(NarrationMessageBuilder output) {
+    public void appendNarrations(NarrationMessageBuilder output) {
       output.put(NarrationPart.TITLE, getMessage());
     }
   }

@@ -17,7 +17,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.registry.Registries;
+import net.minecraft.util.registry.Registry;
 import net.minecraft.util.Identifier;
 import net.minecraft.block.Block;
 import org.slf4j.Logger;
@@ -144,11 +144,11 @@ public class Config {
     Set<Block> blocks = new LinkedHashSet<>();
     for (String value : ids) {
       Identifier id = value == null ? null : Identifier.tryParse(value);
-      if (id == null || !Registries.BLOCK.containsId(id)) {
+      if (id == null || !Registry.BLOCK.containsId(id)) {
         ignored.add(value);
         continue;
       }
-      blocks.add(Registries.BLOCK.get(id));
+      blocks.add(Registry.BLOCK.get(id));
     }
     return blocks;
   }
