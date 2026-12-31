@@ -92,7 +92,8 @@ public class LLWorldRenderer {
     matrices.multiply(cameraRotation);
 
     // Scale the text. Y-axis is inverted to orient text correctly.
-    matrices.scale(textScale, -textScale, textScale);
+    // Flip X for the 1.20.6 camera and Z to keep the shadow behind the text.
+    matrices.scale(-textScale, -textScale, -textScale);
 
     // Draw the text with shadow.
     float textWidth = textRenderer.getWidth(textToDraw);
