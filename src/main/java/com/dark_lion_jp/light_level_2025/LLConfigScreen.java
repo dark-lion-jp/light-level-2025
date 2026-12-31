@@ -15,7 +15,7 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import net.minecraft.util.Formatting;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
@@ -137,10 +137,11 @@ public class LLConfigScreen extends Screen {
     integerField(content, "cache.update_interval_frames", 1, 1200,
         c -> c.cache.update_interval_frames, (c, v) -> c.cache.update_interval_frames = v);
 
-    scrollArea = layout.addBody(
+    // In Yarn 1.19.4, addFooter targets the middle and addBody targets the bottom.
+    scrollArea = layout.addFooter(
         new SettingsList(content.getGridWidget(), height - layout.getHeaderHeight() - layout.getFooterHeight()));
 
-    GridWidget.Adder footer = layout.addFooter(new GridWidget().setRowSpacing(6)).createAdder(1);
+    GridWidget.Adder footer = layout.addBody(new GridWidget().setRowSpacing(6)).createAdder(1);
     footer.getMainPositioner().alignHorizontalCenter();
     status = footer.add(new StatusLine(textRenderer, Math.max(ROW_WIDTH, Math.min(460, width - 20))));
     GridWidget.Adder buttons = footer.add(new GridWidget().setColumnSpacing(SPACING)).createAdder(3);
@@ -161,9 +162,9 @@ public class LLConfigScreen extends Screen {
   }
 
   @Override
-  public void render(DrawContext graphics, int mouseX, int mouseY, float delta) {
-    renderBackground(graphics);
-    super.render(graphics, mouseX, mouseY, delta);
+  public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+    renderBackground(matrices);
+    super.render(matrices, mouseX, mouseY, delta);
   }
 
   @Override
@@ -223,18 +224,23 @@ public class LLConfigScreen extends Screen {
       }
 
       @Override
+      protected boolean overflows() {
+        return getMaxScrollY() > 0;
+      }
+
+      @Override
       protected double getDeltaYPerScroll() {
         return 20;
       }
 
       @Override
-      public void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
+      public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
         content.setPosition(getX(), getY() - (int) getScrollY());
-        renderOverlay(graphics);
+        renderOverlay(matrices);
       }
 
       @Override
-      protected void renderContents(DrawContext graphics, int mouseX, int mouseY, float delta) {}
+      protected void renderContents(MatrixStack matrices, int mouseX, int mouseY, float delta) {}
 
       @Override
       protected void appendClickableNarrations(NarrationMessageBuilder output) {}
@@ -310,16 +316,16 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    protected void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
-      scrollbar.renderButton(graphics, mouseX, mouseY, delta);
+    public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+      scrollbar.renderButton(matrices, mouseX, mouseY, delta);
       int bottom = getY() + getHeight();
-      graphics.enableScissor(getX(), getY(), getX() + getWidth(), bottom);
+      enableScissor(getX(), getY(), getX() + getWidth(), bottom);
       for (ClickableWidget control : controls) {
         if (control.getY() + control.getHeight() > getY() && control.getY() < bottom) {
-          control.render(graphics, mouseX, mouseY, delta);
+          control.render(matrices, mouseX, mouseY, delta);
         }
       }
-      graphics.disableScissor();
+      disableScissor();
     }
 
     @Override
@@ -650,19 +656,19 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    protected void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
+    public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
       int x = getX();
       int y = getY();
       int right = x + getWidth();
       int bottom = y + getHeight();
-      graphics.fill(x, y, right, bottom, 0xFFA0A0A0);
-      graphics.fill(x + 1, y + 1, right - 1, bottom - 1, 0xFF000000);
+      fill(matrices, x, y, right, bottom, 0xFFA0A0A0);
+      fill(matrices, x + 1, y + 1, right - 1, bottom - 1, 0xFF000000);
       if (color != null) {
-        graphics.fill(x + 2, y + 2, right - 2, bottom - 2, color);
+        fill(matrices, x + 2, y + 2, right - 2, bottom - 2, color);
       } else {
         for (int i = 3; i < getWidth() - 3; i++) {
-          graphics.fill(x + i, y + i, x + i + 1, y + i + 1, ERROR_COLOR);
-          graphics.fill(right - i - 1, y + i, right - i, y + i + 1, ERROR_COLOR);
+          fill(matrices, x + i, y + i, x + i + 1, y + i + 1, ERROR_COLOR);
+          fill(matrices, right - i - 1, y + i, right - i, y + i + 1, ERROR_COLOR);
         }
       }
     }
@@ -690,10 +696,10 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    protected void renderButton(DrawContext graphics, int mouseX, int mouseY, float delta) {
+    public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
       List<OrderedText> lines = textRenderer.wrapLines(getMessage(), getWidth());
       for (int i = 0; i < Math.min(2, lines.size()); i++) {
-        graphics.drawCenteredTextWithShadow(textRenderer, lines.get(i), getX() + getWidth() / 2,
+        drawCenteredTextWithShadow(matrices, textRenderer, lines.get(i), getX() + getWidth() / 2,
             getY() + i * (textRenderer.fontHeight + 2), color);
       }
     }
