@@ -244,7 +244,7 @@ public class Config {
 
   public void upgrade() {
     if (this.version < 4) {
-      block.blacklist.removeAll(Set.of(
+      Set.of(
           "minecraft:air",
           "minecraft:barrier",
           "minecraft:bedrock",
@@ -253,12 +253,12 @@ public class Config {
           "minecraft:end_portal",
           "minecraft:nether_portal",
           "minecraft:repeating_command_block"
-      ));
-      block.whitelist.removeAll(Set.of(
+      ).forEach(block.blacklist::remove);
+      Set.of(
           "minecraft:mud",
           "minecraft:slime_block",
           "minecraft:soul_sand"
-      ));
+      ).forEach(block.whitelist::remove);
     }
 
     this.version = BuildConfig.CONFIG_VERSION;
