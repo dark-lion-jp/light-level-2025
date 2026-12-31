@@ -29,7 +29,7 @@ import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.widget.TextWidget;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
-import net.minecraft.client.gui.widget.DirectionalLayoutWidget;
+import net.minecraft.client.gui.widget.GridWidget;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.Screen;
@@ -85,15 +85,15 @@ public class LLConfigScreen extends Screen {
     this.parent = parent;
     Config current = LightLevel2025.getConfig();
     this.original = current != null ? current : new Config();
-    this.layout = new ThreePartsLayoutWidget(this,
-        ThreePartsLayoutWidget.DEFAULT_HEADER_FOOTER_HEIGHT, FOOTER_HEIGHT);
+    this.layout = new ThreePartsLayoutWidget(this);
+    layout.setFooterHeight(FOOTER_HEIGHT);
   }
 
   @Override
   protected void init() {
     layout.addHeader(new TextWidget(title, textRenderer));
 
-    DirectionalLayoutWidget content = DirectionalLayoutWidget.vertical().spacing(4);
+    GridWidget.Adder content = new GridWidget().setRowSpacing(4).createAdder(1);
     content.getMainPositioner().alignLeft();
 
     section(content, "render_distance");
@@ -138,12 +138,12 @@ public class LLConfigScreen extends Screen {
         c -> c.cache.update_interval_frames, (c, v) -> c.cache.update_interval_frames = v);
 
     scrollArea = layout.addBody(
-        new SettingsList(content, height - layout.getHeaderHeight() - layout.getFooterHeight()));
+        new SettingsList(content.getGridWidget(), height - layout.getHeaderHeight() - layout.getFooterHeight()));
 
-    DirectionalLayoutWidget footer = layout.addFooter(DirectionalLayoutWidget.vertical().spacing(6));
+    GridWidget.Adder footer = layout.addFooter(new GridWidget().setRowSpacing(6)).createAdder(1);
     footer.getMainPositioner().alignHorizontalCenter();
     status = footer.add(new StatusLine(textRenderer, Math.max(ROW_WIDTH, Math.min(460, width - 20))));
-    DirectionalLayoutWidget buttons = footer.add(DirectionalLayoutWidget.horizontal().spacing(SPACING));
+    GridWidget.Adder buttons = footer.add(new GridWidget().setColumnSpacing(SPACING)).createAdder(3);
     buttons.add(ButtonWidget.builder(Text.translatable(KEY + "reset"), b -> resetToDefaults())
         .width(BUTTON_WIDTH)
         .tooltip(Tooltip.of(Text.translatable(KEY + "reset.tooltip")))
@@ -161,8 +161,14 @@ public class LLConfigScreen extends Screen {
   }
 
   @Override
+  public void render(DrawContext graphics, int mouseX, int mouseY, float delta) {
+    renderBackground(graphics);
+    super.render(graphics, mouseX, mouseY, delta);
+  }
+
+  @Override
   protected void initTabNavigation() {
-    scrollArea.setHeight(height - layout.getHeaderHeight() - layout.getFooterHeight());
+    scrollArea.resize(height - layout.getHeaderHeight() - layout.getFooterHeight());
     layout.refreshPositions();
     scrollArea.setPosition(width / 2 - ROW_WIDTH / 2, layout.getHeaderHeight());
     scrollArea.scrollbar.refresh();
@@ -173,14 +179,18 @@ public class LLConfigScreen extends Screen {
   private static final class SettingsList extends ClickableWidget implements ParentElement {
     private Element focusedChild;
     private boolean dragging;
-    private final DirectionalLayoutWidget content;
+    private final GridWidget content;
     private final List<ClickableWidget> controls = new ArrayList<>();
 
-    SettingsList(DirectionalLayoutWidget content, int height) {
+    SettingsList(GridWidget content, int height) {
       super(0, 0, ROW_WIDTH + 10, height, Text.empty());
       this.content = content;
       content.refreshPositions();
       content.forEachChild(controls::add);
+    }
+
+    void resize(int height) {
+      this.height = height;
     }
 
     @Override
@@ -198,7 +208,7 @@ public class LLConfigScreen extends Screen {
 
       void refresh() {
         setPosition(SettingsList.this.getX(), SettingsList.this.getY());
-        setHeight(SettingsList.this.getHeight());
+        height = SettingsList.this.getHeight();
         setScrollY(getScrollY());
       }
 
@@ -235,8 +245,8 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
-      return scrollbar.mouseScrolled(x, y, horizontal, vertical);
+    public boolean mouseScrolled(double x, double y, double vertical) {
+      return scrollbar.mouseScrolled(x, y, vertical);
     }
 
     @Override
@@ -413,14 +423,15 @@ public class LLConfigScreen extends Screen {
     return Text.translatable(KEY + key);
   }
 
-  private void section(DirectionalLayoutWidget content, String key) {
+  private void section(GridWidget.Adder content, String key) {
     content.add(new TextWidget(ROW_WIDTH, 16,
             Text.translatable(KEY + "section." + key).formatted(Formatting.BOLD), textRenderer),
-        settings -> settings.marginTop(6));
+        content.copyPositioner().marginTop(6));
   }
 
-  private void row(DirectionalLayoutWidget content, String key, ClickableWidget... inputs) {
-    DirectionalLayoutWidget row = content.add(DirectionalLayoutWidget.horizontal().spacing(SPACING));
+  private void row(GridWidget.Adder content, String key, ClickableWidget... inputs) {
+    GridWidget.Adder row = content.add(new GridWidget().setColumnSpacing(SPACING))
+        .createAdder(1 + inputs.length);
     row.getMainPositioner().alignVerticalCenter();
     // Fixed width keeps the inputs in one column; longer labels are clipped.
     row.add(new TextWidget(LABEL_WIDTH, 20, label(key), textRenderer));
@@ -430,7 +441,7 @@ public class LLConfigScreen extends Screen {
   }
 
   private TextFieldWidget editBox(String key, int width, Text hint) {
-    TextFieldWidget box = new TextFieldWidget(textRenderer, width, 20, label(key));
+    TextFieldWidget box = new TextFieldWidget(textRenderer, 0, 0, width, 20, label(key));
     box.setMaxLength(64);
     box.setPlaceholder(hint.copy().formatted(Formatting.DARK_GRAY));
     return box;
@@ -440,7 +451,7 @@ public class LLConfigScreen extends Screen {
     return Text.translatable(KEY + "range", String.valueOf(min), String.valueOf(max));
   }
 
-  private void integerField(DirectionalLayoutWidget content, String key, int min, int max,
+  private void integerField(GridWidget.Adder content, String key, int min, int max,
       Function<Config, Integer> getter, BiConsumer<Config, Integer> setter) {
     TextFieldWidget box = editBox(key, INPUT_WIDTH, range(min, max));
     addField(new Field<>(key, getter, setter, String::valueOf, text -> {
@@ -456,7 +467,7 @@ public class LLConfigScreen extends Screen {
     row(content, key, box);
   }
 
-  private void decimalField(DirectionalLayoutWidget content, String key, float min, float max,
+  private void decimalField(GridWidget.Adder content, String key, float min, float max,
       Function<Config, Float> getter, BiConsumer<Config, Float> setter) {
     TextFieldWidget box = editBox(key, INPUT_WIDTH, range(min, max));
     addField(new Field<>(key, getter, setter, String::valueOf, text -> {
@@ -473,7 +484,7 @@ public class LLConfigScreen extends Screen {
     row(content, key, box);
   }
 
-  private void colorField(DirectionalLayoutWidget content, String key,
+  private void colorField(GridWidget.Adder content, String key,
       Function<Config, Config.Hex> getter, BiConsumer<Config, Config.Hex> setter) {
     TextFieldWidget box = editBox(key, INPUT_WIDTH - SPACING - SWATCH_SIZE, Text.literal("RRGGBB"));
     ColorSwatch swatch = new ColorSwatch();
@@ -492,7 +503,7 @@ public class LLConfigScreen extends Screen {
     row(content, key, box, swatch);
   }
 
-  private void blockListField(DirectionalLayoutWidget content, String key,
+  private void blockListField(GridWidget.Adder content, String key,
       Function<Config, Set<String>> getter, BiConsumer<Config, Set<String>> setter) {
     Set<String> previous = getter.apply(original);
     EditBoxWidget box = new EditBoxWidget(textRenderer, 0, 0, ROW_WIDTH, LIST_HEIGHT,
