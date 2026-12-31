@@ -345,7 +345,7 @@ public class LLConfigScreen extends Screen {
             .formatted(Formatting.DARK_GRAY))
         .textColor(TEXT_COLOR)
         .build(textRenderer, ROW_WIDTH, LIST_HEIGHT, label(key));
-    addField(new Field<>(key, getter, setter, ids -> String.join("\n", ids),
+    addField(new Field<>(key, getter, setter, LLConfigScreen::formatBlockList,
         text -> parseBlockList(text, previous),
         box, box::getText, value -> {
           box.setText(value);
@@ -355,12 +355,20 @@ public class LLConfigScreen extends Screen {
     content.add(box);
   }
 
+  private static String formatBlockList(Set<String> ids) {
+    return String.join("\n", ids.stream().map(id -> id == null ? "" : id).toList());
+  }
+
   /**
    * One block ID per line; blank lines are ignored. New IDs must name a registered block. IDs that
    * were already saved are kept as written, so entries for blocks of a mod that is not loaded right
    * now survive a save.
    */
   private static Result<Set<String>> parseBlockList(String text, Set<String> previous) {
+    // Keep empty YAML entries when saving unrelated settings.
+    if (text.equals(formatBlockList(previous))) {
+      return Result.ok(new LinkedHashSet<>(previous));
+    }
     Set<String> ids = new LinkedHashSet<>();
     String[] lines = text.split("\n", -1);
     for (int i = 0; i < lines.length; i++) {
