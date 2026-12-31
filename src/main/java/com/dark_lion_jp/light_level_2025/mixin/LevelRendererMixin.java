@@ -15,9 +15,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class LevelRendererMixin {
 
   // Build 9 used WorldRenderEvents.LAST, at the return of the main render pass.
-  @Inject(method = "method_62214", at = @At("RETURN"))
+  // In 1.21.1 the tripwire layer ends that pass in both graphics paths, before particles.
+  private static final String RENDER_LAYER = "Lnet/minecraft/client/render/WorldRenderer;"
+      + "renderLayer(Lnet/minecraft/client/render/RenderLayer;DDDLorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V";
+
+  @Inject(method = "render", at = {
+      @At(value = "INVOKE", target = RENDER_LAYER, ordinal = 4, shift = At.Shift.AFTER),
+      @At(value = "INVOKE", target = RENDER_LAYER, ordinal = 6, shift = At.Shift.AFTER)
+  }, require = 2)
   private void afterMainPass(CallbackInfo ci, @Local(argsOnly = true) Camera camera,
-      @Local(argsOnly = true) Frustum frustum, @Local MatrixStack matrices) {
+      @Local Frustum frustum, @Local MatrixStack matrices) {
     LLWorldRenderer.render(matrices, camera, frustum);
   }
 }

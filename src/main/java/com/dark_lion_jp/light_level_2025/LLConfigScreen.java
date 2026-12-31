@@ -22,6 +22,7 @@ import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.widget.EditBoxWidget;
 import net.minecraft.client.gui.widget.ContainerWidget;
+import net.minecraft.client.gui.widget.ScrollableWidget;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.widget.TextWidget;
 import net.minecraft.client.gui.tooltip.Tooltip;
@@ -154,15 +155,15 @@ public class LLConfigScreen extends Screen {
 
     layout.forEachChild(this::addDrawableChild);
     updateStatus();
-    refreshWidgetPositions();
+    initTabNavigation();
   }
 
   @Override
-  protected void refreshWidgetPositions() {
+  protected void initTabNavigation() {
     scrollArea.setHeight(layout.getContentHeight());
     layout.refreshPositions();
     scrollArea.setPosition(width / 2 - ROW_WIDTH / 2, layout.getHeaderHeight());
-    scrollArea.refreshScroll();
+    scrollArea.scrollbar.refresh();
   }
 
   // 1.21.5 has no ScrollableLayoutWidget. Move the controls with the layout so mouse
@@ -183,19 +184,79 @@ public class LLConfigScreen extends Screen {
       return controls;
     }
 
-    @Override
-    protected int getContentsHeightWithPadding() {
-      return content.getHeight();
+    // ContainerWidget in 1.21.1 only handles child input. Delegate scrolling to vanilla.
+    private final Scrollbar scrollbar = new Scrollbar();
+
+    private final class Scrollbar extends ScrollableWidget {
+      Scrollbar() {
+        super(0, 0, ROW_WIDTH + 2, 0, Text.empty());
+      }
+
+      void refresh() {
+        setPosition(SettingsList.this.getX(), SettingsList.this.getY());
+        setHeight(SettingsList.this.getHeight());
+        setScrollY(getScrollY());
+      }
+
+      @Override
+      protected int getContentsHeight() {
+        return content.getHeight();
+      }
+
+      @Override
+      protected int getMaxScrollY() {
+        return Math.max(0, content.getHeight() - getHeight());
+      }
+
+      @Override
+      protected double getDeltaYPerScroll() {
+        return 20;
+      }
+
+      @Override
+      public void renderWidget(DrawContext graphics, int mouseX, int mouseY, float delta) {
+        content.setPosition(getX(), getY() - (int) getScrollY());
+        renderOverlay(graphics);
+      }
+
+      @Override
+      protected void renderContents(DrawContext graphics, int mouseX, int mouseY, float delta) {}
+
+      @Override
+      protected void appendClickableNarrations(NarrationMessageBuilder output) {}
+
+      void scrollBy(int delta) {
+        setScrollY(getScrollY() + delta);
+      }
     }
 
     @Override
-    protected double getDeltaYPerScroll() {
-      return 20;
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+      return scrollbar.mouseScrolled(x, y, horizontal, vertical);
     }
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-      return isMouseOver(x, y) && super.mouseClicked(x, y, button);
+      if (!isMouseOver(x, y)) {
+        return false;
+      }
+      if (x >= scrollbar.getRight() && scrollbar.mouseClicked(x, y, button)) {
+        setFocused(scrollbar);
+        return true;
+      }
+      return super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+      return scrollbar.mouseDragged(x, y, button, dx, dy)
+          || super.mouseDragged(x, y, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+      scrollbar.mouseReleased(x, y, button);
+      return super.mouseReleased(x, y, button);
     }
 
     @Override
@@ -204,13 +265,13 @@ public class LLConfigScreen extends Screen {
       if (child instanceof ClickableWidget widget) {
         int top = widget.getY() - getY();
         int bottom = top + widget.getHeight() - getHeight();
-        setScrollY(getScrollY() + (top < 0 ? top : Math.max(0, bottom)));
+        scrollbar.scrollBy(top < 0 ? top : Math.max(0, bottom));
       }
     }
 
     @Override
     protected void renderWidget(DrawContext graphics, int mouseX, int mouseY, float delta) {
-      content.setPosition(getX(), getY() - (int) getScrollY());
+      scrollbar.renderWidget(graphics, mouseX, mouseY, delta);
       graphics.enableScissor(getX(), getY(), getRight(), getBottom());
       for (ClickableWidget control : controls) {
         if (control.getBottom() > getY() && control.getY() < getBottom()) {
@@ -218,7 +279,6 @@ public class LLConfigScreen extends Screen {
         }
       }
       graphics.disableScissor();
-      drawScrollbar(graphics);
     }
 
     @Override
@@ -405,14 +465,17 @@ public class LLConfigScreen extends Screen {
       Function<Config, Set<String>> getter, BiConsumer<Config, Set<String>> setter) {
     Set<String> previous = getter.apply(original);
     EditBoxWidget box = new EditBoxWidget(textRenderer, 0, 0, ROW_WIDTH, LIST_HEIGHT,
-        Text.translatable(KEY + "block.placeholder").formatted(Formatting.DARK_GRAY), label(key));
+        Text.translatable(KEY + "block.placeholder").formatted(Formatting.DARK_GRAY), label(key)) {
+      @Override
+      public void setText(String value) {
+        super.setText(value);
+        setScrollY(0); // show the list from its first entry
+      }
+    };
     addField(new Field<>(key, getter, setter, ids ->
         String.join("\n", ids.stream().map(id -> id == null ? " " : id).toList()),
         text -> parseBlockList(text, previous),
-        box, box::getText, value -> {
-          box.setText(value);
-          box.setScrollY(0); // show the list from its first entry
-        }, color -> {}, box::setChangeListener));
+        box, box::getText, box::setText, color -> {}, box::setChangeListener));
     content.add(new TextWidget(ROW_WIDTH, 12, label(key), textRenderer));
     content.add(box);
   }
