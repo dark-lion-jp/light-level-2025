@@ -89,7 +89,7 @@ public class LLConfigScreen extends Screen {
 
   @Override
   protected void init() {
-    layout.addHeader(title, textRenderer);
+    layout.addHeader(new TextWidget(title, textRenderer));
 
     DirectionalLayoutWidget content = DirectionalLayoutWidget.vertical().spacing(4);
     content.getMainPositioner().alignLeft();
@@ -136,7 +136,7 @@ public class LLConfigScreen extends Screen {
         c -> c.cache.update_interval_frames, (c, v) -> c.cache.update_interval_frames = v);
 
     scrollArea = layout.addBody(
-        new SettingsList(content, layout.getContentHeight()));
+        new SettingsList(content, height - layout.getHeaderHeight() - layout.getFooterHeight()));
 
     DirectionalLayoutWidget footer = layout.addFooter(DirectionalLayoutWidget.vertical().spacing(6));
     footer.getMainPositioner().alignHorizontalCenter();
@@ -160,7 +160,7 @@ public class LLConfigScreen extends Screen {
 
   @Override
   protected void initTabNavigation() {
-    scrollArea.setHeight(layout.getContentHeight());
+    scrollArea.setHeight(height - layout.getHeaderHeight() - layout.getFooterHeight());
     layout.refreshPositions();
     scrollArea.setPosition(width / 2 - ROW_WIDTH / 2, layout.getHeaderHeight());
     scrollArea.scrollbar.refresh();
@@ -363,7 +363,7 @@ public class LLConfigScreen extends Screen {
     if (saveError != null) {
       status.show(saveError, ERROR_COLOR);
     } else if (!problems.isEmpty()) {
-      Text message = problems.getFirst();
+      Text message = problems.get(0);
       if (problems.size() > 1) {
         message = Text.empty().append(message).append(" ")
             .append(Text.translatable(KEY + "more_problems", problems.size() - 1));
