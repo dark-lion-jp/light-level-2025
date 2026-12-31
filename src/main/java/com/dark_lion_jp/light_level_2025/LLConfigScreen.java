@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import net.minecraft.util.Formatting;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -183,19 +184,65 @@ public class LLConfigScreen extends Screen {
       return controls;
     }
 
-    @Override
-    protected int getContentsHeightWithPadding() {
-      return content.getHeight();
+    // In 1.21.3 ContainerWidget does not inherit scrolling from ScrollableWidget.
+    private static final Identifier TRACK = Identifier.ofVanilla("widget/scroller_background");
+    private static final Identifier THUMB = Identifier.ofVanilla("widget/scroller");
+    private double scrollY;
+    private boolean draggingThumb;
+
+    private int maxScroll() {
+      return Math.max(0, content.getHeight() - getHeight());
+    }
+
+    private int thumbHeight() {
+      return Math.min(getHeight() - 8, Math.max(32, getHeight() * getHeight() / content.getHeight()));
+    }
+
+    private void setScrollY(double value) {
+      scrollY = Math.clamp(value, 0, maxScroll());
+    }
+
+    private void refreshScroll() {
+      setScrollY(scrollY);
     }
 
     @Override
-    protected double getDeltaYPerScroll() {
-      return 20;
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+      setScrollY(scrollY - vertical * 20);
+      return true;
     }
 
     @Override
     public boolean mouseClicked(double x, double y, int button) {
-      return isMouseOver(x, y) && super.mouseClicked(x, y, button);
+      draggingThumb = isMouseOver(x, y) && isValidClickButton(button)
+          && maxScroll() > 0 && x >= getRight() - 6;
+      return draggingThumb || (isMouseOver(x, y) && super.mouseClicked(x, y, button));
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+      if (!draggingThumb) {
+        return super.mouseDragged(x, y, button, dx, dy);
+      }
+      double scale = Math.max(1, (double) maxScroll() / (getHeight() - thumbHeight()));
+      setScrollY(y < getY() ? 0 : y > getBottom() ? maxScroll() : scrollY + dy * scale);
+      return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+      draggingThumb = false;
+      return super.mouseReleased(x, y, button);
+    }
+
+    private void drawScrollbar(DrawContext graphics) {
+      if (maxScroll() > 0) {
+        int x = getRight() - 6;
+        int height = thumbHeight();
+        int y = getY() + (int) scrollY * (getHeight() - height) / maxScroll();
+        graphics.drawGuiTexture(RenderLayer::getGuiTextured, TRACK, x, getY(), 6, getHeight());
+        graphics.drawGuiTexture(RenderLayer::getGuiTextured, THUMB, x, y, 6, height);
+      }
     }
 
     @Override
@@ -204,13 +251,13 @@ public class LLConfigScreen extends Screen {
       if (child instanceof ClickableWidget widget) {
         int top = widget.getY() - getY();
         int bottom = top + widget.getHeight() - getHeight();
-        setScrollY(getScrollY() + (top < 0 ? top : Math.max(0, bottom)));
+        setScrollY(scrollY + (top < 0 ? top : Math.max(0, bottom)));
       }
     }
 
     @Override
     protected void renderWidget(DrawContext graphics, int mouseX, int mouseY, float delta) {
-      content.setPosition(getX(), getY() - (int) getScrollY());
+      content.setPosition(getX(), getY() - (int) scrollY);
       graphics.enableScissor(getX(), getY(), getRight(), getBottom());
       for (ClickableWidget control : controls) {
         if (control.getBottom() > getY() && control.getY() < getBottom()) {
@@ -405,14 +452,17 @@ public class LLConfigScreen extends Screen {
       Function<Config, Set<String>> getter, BiConsumer<Config, Set<String>> setter) {
     Set<String> previous = getter.apply(original);
     EditBoxWidget box = new EditBoxWidget(textRenderer, 0, 0, ROW_WIDTH, LIST_HEIGHT,
-        Text.translatable(KEY + "block.placeholder").formatted(Formatting.DARK_GRAY), label(key));
+        Text.translatable(KEY + "block.placeholder").formatted(Formatting.DARK_GRAY), label(key)) {
+      @Override
+      public void setText(String value) {
+        super.setText(value);
+        setScrollY(0); // show the list from its first entry
+      }
+    };
     addField(new Field<>(key, getter, setter, ids ->
         String.join("\n", ids.stream().map(id -> id == null ? " " : id).toList()),
         text -> parseBlockList(text, previous),
-        box, box::getText, value -> {
-          box.setText(value);
-          box.setScrollY(0); // show the list from its first entry
-        }, color -> {}, box::setChangeListener));
+        box, box::getText, box::setText, color -> {}, box::setChangeListener));
     content.add(new TextWidget(ROW_WIDTH, 12, label(key), textRenderer));
     content.add(box);
   }
