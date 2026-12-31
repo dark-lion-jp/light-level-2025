@@ -106,7 +106,7 @@ public class LLWorldRenderer {
         true,
         positionMatrix,
         bufferSource,
-        TextRenderer.TextLayerType.NORMAL,
+        false, // seeThrough
         0,
         LightmapTextureManager.MAX_LIGHT_COORDINATE
     );

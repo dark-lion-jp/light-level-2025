@@ -22,13 +22,10 @@ import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.widget.EditBoxWidget;
 import net.minecraft.client.gui.ParentElement;
-import net.minecraft.client.gui.navigation.GuiNavigation;
-import net.minecraft.client.gui.navigation.GuiNavigationPath;
 import net.minecraft.client.gui.widget.ScrollableWidget;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.widget.TextWidget;
 import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
 import net.minecraft.client.gui.widget.GridWidget;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
@@ -71,7 +68,8 @@ public class LLConfigScreen extends Screen {
 
   private final Screen parent;
   private final Config original;
-  private final ThreePartsLayoutWidget layout;
+  private static final int HEADER_HEIGHT = 36;
+  private final GridWidget footerGrid = new GridWidget();
   private final List<Field<?>> fields = new ArrayList<>();
   private SettingsList scrollArea;
   private CyclingButtonWidget<Boolean> hideSafeButton;
@@ -85,16 +83,25 @@ public class LLConfigScreen extends Screen {
     this.parent = parent;
     Config current = LightLevel2025.getConfig();
     this.original = current != null ? current : new Config();
-    this.layout = new ThreePartsLayoutWidget(this);
-    layout.setFooterHeight(FOOTER_HEIGHT);
   }
 
   @Override
   protected void init() {
-    layout.addHeader(new TextWidget(title, textRenderer));
+    if (scrollArea == null) {
+      createControls();
+    }
+    TextWidget header = addDrawableChild(new TextWidget(title, textRenderer));
+    header.setPos((width - header.getWidth()) / 2, (HEADER_HEIGHT - header.getHeight()) / 2);
+    addDrawableChild(scrollArea);
+    forEachControl(footerGrid, this::addDrawableChild);
+    updateStatus();
+    positionControls();
+  }
 
-    GridWidget.Adder content = new GridWidget().setRowSpacing(4).createAdder(1);
-    content.getMainPositioner().alignLeft();
+  private void createControls() {
+    GridWidget grid = new GridWidget();
+    GridWidget.Adder content = grid.createAdder(1);
+    content.getMainPositioner().alignLeft().marginBottom(4);
 
     section(content, "render_distance");
     integerField(content, "render_distance.horizontal", 0, 128,
@@ -137,14 +144,14 @@ public class LLConfigScreen extends Screen {
     integerField(content, "cache.update_interval_frames", 1, 1200,
         c -> c.cache.update_interval_frames, (c, v) -> c.cache.update_interval_frames = v);
 
-    // In Yarn 1.19.4, addFooter targets the middle and addBody targets the bottom.
-    scrollArea = layout.addFooter(
-        new SettingsList(content.getGridWidget(), height - layout.getHeaderHeight() - layout.getFooterHeight()));
+    scrollArea = new SettingsList(grid);
 
-    GridWidget.Adder footer = layout.addBody(new GridWidget().setRowSpacing(6)).createAdder(1);
+    GridWidget.Adder footer = footerGrid.createAdder(1);
     footer.getMainPositioner().alignHorizontalCenter();
-    status = footer.add(new StatusLine(textRenderer, Math.max(ROW_WIDTH, Math.min(460, width - 20))));
-    GridWidget.Adder buttons = footer.add(new GridWidget().setColumnSpacing(SPACING)).createAdder(3);
+    status = footer.add(new StatusLine(textRenderer, ROW_WIDTH));
+    GridWidget buttonGrid = footer.add(new GridWidget(), footer.copyPositioner().marginTop(6));
+    GridWidget.Adder buttons = buttonGrid.createAdder(3);
+    buttons.getMainPositioner().marginRight(SPACING);
     buttons.add(ButtonWidget.builder(Text.translatable(KEY + "reset"), b -> resetToDefaults())
         .width(BUTTON_WIDTH)
         .tooltip(Tooltip.of(Text.translatable(KEY + "reset.tooltip")))
@@ -154,11 +161,19 @@ public class LLConfigScreen extends Screen {
         .build());
     saveButton = buttons.add(ButtonWidget.builder(Text.translatable(KEY + "save"), b -> save())
         .width(BUTTON_WIDTH)
-        .build());
+        .build(), buttons.copyPositioner().marginRight(0));
+    buttonGrid.recalculateDimensions();
+  }
 
-    layout.forEachChild(this::addDrawableChild);
-    updateStatus();
-    initTabNavigation();
+  // Grids in 1.19.3 are widgets themselves. Register only the leaf controls for input.
+  private static void forEachControl(GridWidget grid, Consumer<ClickableWidget> action) {
+    for (Element child : grid.children()) {
+      if (child instanceof GridWidget nested) {
+        forEachControl(nested, action);
+      } else if (child instanceof ClickableWidget control) {
+        action.accept(control);
+      }
+    }
   }
 
   @Override
@@ -167,11 +182,13 @@ public class LLConfigScreen extends Screen {
     super.render(matrices, mouseX, mouseY, delta);
   }
 
-  @Override
-  protected void initTabNavigation() {
-    scrollArea.resize(height - layout.getHeaderHeight() - layout.getFooterHeight());
-    layout.refreshPositions();
-    scrollArea.setPosition(width / 2 - ROW_WIDTH / 2, layout.getHeaderHeight());
+  private void positionControls() {
+    status.setWidth(Math.max(ROW_WIDTH, Math.min(460, width - 20)));
+    footerGrid.recalculateDimensions();
+    footerGrid.setPos((width - footerGrid.getWidth()) / 2,
+        height - (FOOTER_HEIGHT + footerGrid.getHeight()) / 2);
+    scrollArea.resize(height - HEADER_HEIGHT - FOOTER_HEIGHT);
+    scrollArea.setPos(width / 2 - ROW_WIDTH / 2, HEADER_HEIGHT);
     scrollArea.scrollbar.refresh();
   }
 
@@ -183,11 +200,11 @@ public class LLConfigScreen extends Screen {
     private final GridWidget content;
     private final List<ClickableWidget> controls = new ArrayList<>();
 
-    SettingsList(GridWidget content, int height) {
-      super(0, 0, ROW_WIDTH + 10, height, Text.empty());
+    SettingsList(GridWidget content) {
+      super(0, 0, ROW_WIDTH + 10, 0, Text.empty());
       this.content = content;
-      content.refreshPositions();
-      content.forEachChild(controls::add);
+      content.recalculateDimensions();
+      forEachControl(content, controls::add);
     }
 
     void resize(int height) {
@@ -208,7 +225,7 @@ public class LLConfigScreen extends Screen {
       }
 
       void refresh() {
-        setPosition(SettingsList.this.getX(), SettingsList.this.getY());
+        setPos(SettingsList.this.getX(), SettingsList.this.getY());
         height = SettingsList.this.getHeight();
         setScrollY(getScrollY());
       }
@@ -235,7 +252,7 @@ public class LLConfigScreen extends Screen {
 
       @Override
       public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-        content.setPosition(getX(), getY() - (int) getScrollY());
+        content.setPos(getX(), getY() - (int) getScrollY());
         renderOverlay(matrices);
       }
 
@@ -290,8 +307,8 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    public GuiNavigationPath getNavigationPath(GuiNavigation navigation) {
-      return ParentElement.super.getNavigationPath(navigation);
+    public boolean changeFocus(boolean forward) {
+      return ParentElement.super.changeFocus(forward);
     }
 
     @Override
@@ -301,13 +318,7 @@ public class LLConfigScreen extends Screen {
 
     @Override
     public void setFocused(Element child) {
-      if (focusedChild != null) {
-        focusedChild.setFocused(false);
-      }
       focusedChild = child;
-      if (child != null) {
-        child.setFocused(true);
-      }
       if (child instanceof ClickableWidget widget) {
         int top = widget.getY() - getY();
         int bottom = top + widget.getHeight() - getHeight();
@@ -436,14 +447,15 @@ public class LLConfigScreen extends Screen {
   }
 
   private void row(GridWidget.Adder content, String key, ClickableWidget... inputs) {
-    GridWidget.Adder row = content.add(new GridWidget().setColumnSpacing(SPACING))
-        .createAdder(1 + inputs.length);
+    GridWidget grid = content.add(new GridWidget());
+    GridWidget.Adder row = grid.createAdder(1 + inputs.length);
     row.getMainPositioner().alignVerticalCenter();
     // Fixed width keeps the inputs in one column; longer labels are clipped.
     row.add(new TextWidget(LABEL_WIDTH, 20, label(key), textRenderer));
     for (ClickableWidget input : inputs) {
-      row.add(input);
+      row.add(input, row.copyPositioner().marginLeft(SPACING));
     }
+    grid.recalculateDimensions();
   }
 
   private TextFieldWidget editBox(String key, int width, Text hint) {
