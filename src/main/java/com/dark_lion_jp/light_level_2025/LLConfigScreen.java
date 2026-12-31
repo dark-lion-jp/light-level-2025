@@ -1,5 +1,6 @@
 package com.dark_lion_jp.light_level_2025;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import java.io.IOException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Path;
@@ -20,9 +21,9 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.gui.widget.EditBoxWidget;
+import net.minecraft.client.util.SelectionManager;
 import net.minecraft.client.gui.ParentElement;
-import net.minecraft.client.gui.widget.ScrollableWidget;
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
@@ -192,7 +193,7 @@ public class LLConfigScreen extends Screen {
 
   // 1.21.5 has no ScrollableLayoutWidget. Move the controls with the layout so mouse
   // coordinates and tooltips follow their visible positions.
-  private static final class SettingsList extends ClickableWidget implements ParentElement {
+  private final class SettingsList extends ClickableWidget implements ParentElement {
     private Element focusedChild;
     private boolean dragging;
     private final List<ClickableWidget> controls = new ArrayList<>();
@@ -235,60 +236,74 @@ public class LLConfigScreen extends Screen {
     // ContainerWidget in 1.21.1 only handles child input. Delegate scrolling to vanilla.
     private final Scrollbar scrollbar = new Scrollbar();
 
-    private final class Scrollbar extends ScrollableWidget {
+    // 1.19 predates ScrollableWidget. Keep the thumb outside the controls.
+    private final class Scrollbar extends ClickableWidget {
+      private double offset;
+      private boolean grabbed;
+
       Scrollbar() {
-        super(0, 0, ROW_WIDTH + 2, 0, Text.empty());
+        super(0, 0, 8, 0, Text.empty());
       }
 
       void refresh() {
-        x = SettingsList.this.x;
+        x = SettingsList.this.x + ROW_WIDTH + 2;
         y = SettingsList.this.y;
         height = SettingsList.this.getHeight();
-        setScrollY(getScrollY());
+        scrollBy(0);
       }
 
-      @Override
-      protected int getContentsHeight() {
-        return contentHeight;
+      void scrollBy(double amount) {
+        offset = Math.max(0, Math.min(contentHeight - height, offset + amount));
+        for (IntConsumer position : positions) {
+          position.accept((int) offset);
+        }
       }
 
-      @Override
-      protected int getMaxScrollY() {
-        return Math.max(0, contentHeight - getHeight());
-      }
-
-      @Override
-      protected boolean overflows() {
-        return getMaxScrollY() > 0;
-      }
-
-      @Override
-      protected double getDeltaYPerScroll() {
-        return 20;
+      private int thumbHeight() {
+        return Math.min(height - 1, Math.max(32, height * height / contentHeight));
       }
 
       @Override
       public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-        for (IntConsumer position : positions) {
-          position.accept((int) getScrollY());
+        if (contentHeight > height) {
+          int size = thumbHeight();
+          int top = y + (int) (offset * (height - size) / (contentHeight - height));
+          fill(matrices, x, top, x + width, top + size, 0xFF808080);
+          fill(matrices, x, top, x + width - 1, top + size - 1, 0xFFC0C0C0);
         }
-        renderOverlay(matrices);
       }
 
       @Override
-      protected void renderContents(MatrixStack matrices, int mouseX, int mouseY, float delta) {}
+      public boolean mouseClicked(double x, double y, int button) {
+        grabbed = button == 0 && contentHeight > height && isMouseOver(x, y);
+        return grabbed;
+      }
+
+      @Override
+      public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (grabbed) {
+          scrollBy(dy * (contentHeight - height) / (height - thumbHeight()));
+        }
+        return grabbed;
+      }
+
+      @Override
+      public boolean mouseReleased(double x, double y, int button) {
+        grabbed = false;
+        return false;
+      }
 
       @Override
       public void appendNarrations(NarrationMessageBuilder output) {}
-
-      void scrollBy(int delta) {
-        setScrollY(getScrollY() + delta);
-      }
     }
 
     @Override
     public boolean mouseScrolled(double x, double y, double vertical) {
-      return scrollbar.mouseScrolled(x, y, vertical);
+      if (ParentElement.super.mouseScrolled(x, y, vertical)) {
+        return true;
+      }
+      scrollbar.scrollBy(-vertical * 20);
+      return true;
     }
 
     @Override
@@ -296,7 +311,7 @@ public class LLConfigScreen extends Screen {
       if (!isMouseOver(x, y)) {
         return false;
       }
-      if (x >= scrollbar.x + scrollbar.getWidth() && scrollbar.mouseClicked(x, y, button)) {
+      if (scrollbar.mouseClicked(x, y, button)) {
         setFocused(scrollbar);
         return true;
       }
@@ -349,13 +364,16 @@ public class LLConfigScreen extends Screen {
     public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
       scrollbar.renderButton(matrices, mouseX, mouseY, delta);
       int bottom = y + getHeight();
-      enableScissor(x, y, x + getWidth(), bottom);
+      var window = client.getWindow();
+      double scale = window.getScaleFactor();
+      RenderSystem.enableScissor((int) (x * scale), window.getFramebufferHeight() - (int) (bottom * scale),
+          (int) (getWidth() * scale), (int) (getHeight() * scale));
       for (ClickableWidget control : controls) {
         if (control.y + control.getHeight() > y && control.y < bottom) {
           control.render(matrices, mouseX, mouseY, delta);
         }
       }
-      disableScissor();
+      RenderSystem.disableScissor();
     }
 
     @Override
@@ -562,17 +580,152 @@ public class LLConfigScreen extends Screen {
     row(content, key, box, swatch);
   }
 
+  // 1.19 has no EditBoxWidget. Use the book editor's selection and clipboard handling.
+  private final class BlockListBox extends ClickableWidget {
+    private record Line(int start, String text) {}
+
+    private final List<Line> lines = new ArrayList<>();
+    private String value = "";
+    private Consumer<String> listener = ignored -> {};
+    private final SelectionManager selection = new SelectionManager(this::getText, this::update,
+        SelectionManager.makeClipboardGetter(client), SelectionManager.makeClipboardSetter(client),
+        ignored -> true);
+    private int first;
+
+    BlockListBox(Text label) {
+      super(0, 0, ROW_WIDTH, LIST_HEIGHT, label);
+    }
+
+    String getText() {
+      return value;
+    }
+
+    void setChangeListener(Consumer<String> listener) {
+      this.listener = listener;
+    }
+
+    void setText(String value) {
+      update(value);
+      selection.moveCursorToStart();
+      first = 0; // show the list from its first entry
+    }
+
+    private void update(String text) {
+      value = text;
+      lines.clear();
+      textRenderer.getTextHandler().wrapLines(text, width - 10, net.minecraft.text.Style.EMPTY,
+          false, (style, start, end) -> lines.add(new Line(start, text.substring(start, end))));
+      if (lines.isEmpty() || text.endsWith("\n")) {
+        lines.add(new Line(text.length(), ""));
+      }
+      listener.accept(text);
+    }
+
+    private int row() {
+      int index = lines.size() - 1;
+      while (index > 0 && lines.get(index).start > selection.getSelectionStart()) {
+        index--;
+      }
+      return index;
+    }
+
+    private int visibleRows() {
+      return (height - 8) / textRenderer.fontHeight;
+    }
+
+    private void revealCursor() {
+      first = Math.max(0, Math.min(lines.size() - visibleRows(),
+          Math.max(row() - visibleRows() + 1, Math.min(first, row()))));
+    }
+
+    private int column(Line line, int index) {
+      int count = Math.max(0, Math.min(line.text.length(), index - line.start));
+      return textRenderer.getWidth(line.text.substring(0, count));
+    }
+
+    private void move(int index, int pixels, boolean select) {
+      Line line = lines.get(Math.max(0, Math.min(lines.size() - 1, index)));
+      selection.moveCursorTo(line.start + textRenderer.trimToWidth(line.text, Math.max(0, pixels)).length(), select);
+      revealCursor();
+    }
+
+    @Override
+    public void onClick(double mouseX, double mouseY) {
+      move(first + (int) (mouseY - y - 4) / textRenderer.fontHeight, (int) mouseX - x - 4, hasShiftDown());
+    }
+
+    @Override
+    public void onDrag(double mouseX, double mouseY, double dx, double dy) {
+      move(first + (int) (mouseY - y - 4) / textRenderer.fontHeight, (int) mouseX - x - 4, true);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double amount) {
+      int old = first;
+      first = Math.max(0, Math.min(lines.size() - visibleRows(), first - (int) Math.signum(amount)));
+      return old != first;
+    }
+
+    @Override
+    public boolean charTyped(char chr, int modifiers) {
+      selection.insert(chr);
+      revealCursor();
+      return true;
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scanCode, int modifiers) {
+      Line line = lines.get(row());
+      if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        selection.insert("\n");
+      } else if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
+        move(row() + (key == GLFW.GLFW_KEY_UP ? -1 : 1),
+            column(line, selection.getSelectionStart()), hasShiftDown());
+      } else if (!hasControlDown() && (key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END)) {
+        selection.moveCursorTo(line.start + (key == GLFW.GLFW_KEY_HOME ? 0 : line.text.length()), hasShiftDown());
+      } else if (!selection.handleSpecialKey(key) && key != GLFW.GLFW_KEY_DELETE) {
+        return false;
+      }
+      revealCursor();
+      return true;
+    }
+
+    @Override
+    public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+      boolean focused = scrollArea.getFocused() == this && LLConfigScreen.this.getFocused() == scrollArea;
+      fill(matrices, x, y, x + width, y + height, focused ? 0xFFFFFFFF : 0xFFA0A0A0);
+      fill(matrices, x + 1, y + 1, x + width - 1, y + height - 1, 0xFF000000);
+      if (value.isEmpty() && !focused) {
+        textRenderer.drawWithShadow(matrices, Text.translatable(KEY + "block.placeholder")
+            .formatted(Formatting.DARK_GRAY), x + 4, y + 4, TEXT_COLOR);
+      }
+      int cursor = selection.getSelectionStart();
+      int anchor = selection.getSelectionEnd();
+      for (int i = first; i < Math.min(lines.size(), first + visibleRows()); i++) {
+        Line line = lines.get(i);
+        int top = y + 4 + (i - first) * textRenderer.fontHeight;
+        int left = x + 4 + column(line, cursor);
+        int right = x + 4 + column(line, anchor);
+        if (left != right) {
+          fill(matrices, left, top - 1, right, top + textRenderer.fontHeight, 0xFF0000FF);
+        }
+        textRenderer.drawWithShadow(matrices, line.text, x + 4, top, TEXT_COLOR);
+        if (focused && i == row() && System.currentTimeMillis() / 300 % 2 == 0) {
+          fill(matrices, left, top - 1, left + 1, top + textRenderer.fontHeight, TEXT_COLOR);
+        }
+      }
+    }
+
+    @Override
+    public void appendNarrations(NarrationMessageBuilder output) {
+      output.put(NarrationPart.TITLE, getMessage().copy().append(" ").append(value));
+    }
+  }
+
   private void blockListField(SettingsList content, String key,
       Function<Config, Set<String>> getter, BiConsumer<Config, Set<String>> setter) {
     Set<String> previous = getter.apply(original);
-    EditBoxWidget box = new EditBoxWidget(textRenderer, 0, 0, ROW_WIDTH, LIST_HEIGHT,
-        Text.translatable(KEY + "block.placeholder").formatted(Formatting.DARK_GRAY), label(key)) {
-      @Override
-      public void setText(String value) {
-        super.setText(value);
-        setScrollY(0); // show the list from its first entry
-      }
-    };
+    BlockListBox box = new BlockListBox(label(key));
     addField(new Field<>(key, getter, setter, ids ->
         String.join("\n", ids.stream().map(id -> id == null ? " " : id).toList()),
         text -> parseBlockList(text, previous),
