@@ -180,7 +180,7 @@ public class LLWorldRenderer {
       );
       if (textOverlapped) {
         // If overlap occurs, move text up by the block's height.
-        textOffsetY += (float) blockBoundingBoxDrawAt.get().getLengthY();
+        textOffsetY += (float) blockBoundingBoxDrawAt.get().getYLength();
       }
     }
     return textOffsetY;
@@ -243,7 +243,7 @@ public class LLWorldRenderer {
     frameCounter++;
     // Update cached render targets at a configured interval.
     if (frameCounter >= config.cache.update_interval_frames) {
-      boolean shouldShowBothValues = client.getDebugHud().shouldShowDebugHud();
+      boolean shouldShowBothValues = client.options.debugEnabled;
       updateRenderTargets(world, player, frustum, gameTextRenderer, playerPosition, cameraPosition,
           shouldShowBothValues);
       frameCounter = 0;
