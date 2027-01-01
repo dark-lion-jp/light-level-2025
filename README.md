@@ -21,7 +21,7 @@ You can find the dependencies in the description of each release.
   [Download](https://fabricmc.net/use/installer/) from fabricmc.net
 
 - **Mod Menu 1.10.7** (optional, for in-game settings)
-  [Download](https://modrinth.com/mod/modmenu/version/3gwnUSKz) from Modrinth
+  [Download](https://modrinth.com/mod/modmenu/version/3umfHb6R) from Modrinth
 
 ## Features
 
