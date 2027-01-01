@@ -29,7 +29,9 @@ import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.util.registry.Registry;
-import net.minecraft.screen.ScreenTexts;
+import net.minecraft.client.gui.screen.ScreenTexts;
+import net.minecraft.text.LiteralText;
+import net.minecraft.text.TranslatableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.text.OrderedText;
@@ -78,7 +80,7 @@ public class LLConfigScreen extends Screen {
   private Text saveError;
 
   public LLConfigScreen(Screen parent) {
-    super(Text.translatable(KEY + "title"));
+    super(new TranslatableText(KEY + "title"));
     this.parent = parent;
     Config current = LightLevel2025.getConfig();
     this.original = current != null ? current : new Config();
@@ -143,10 +145,10 @@ public class LLConfigScreen extends Screen {
         c -> c.cache.update_interval_frames, (c, v) -> c.cache.update_interval_frames = v);
 
     status = new StatusLine(textRenderer, ROW_WIDTH);
-    resetButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, Text.translatable(KEY + "reset"),
+    resetButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, new TranslatableText(KEY + "reset"),
         b -> resetToDefaults());
     cancelButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, ScreenTexts.CANCEL, b -> close());
-    saveButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, Text.translatable(KEY + "save"),
+    saveButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, new TranslatableText(KEY + "save"),
         b -> save());
   }
 
@@ -160,10 +162,10 @@ public class LLConfigScreen extends Screen {
     super.render(matrices, mouseX, mouseY, delta);
     Text tip = null;
     if (resetButton.isMouseOver(mouseX, mouseY)) {
-      tip = Text.translatable(KEY + "reset.tooltip");
+      tip = new TranslatableText(KEY + "reset.tooltip");
     } else if (scrollArea.isMouseOver(mouseX, mouseY)) {
       if (hideSafeButton.isMouseOver(mouseX, mouseY)) {
-        tip = Text.translatable(KEY + "text.hide_safe.tooltip");
+        tip = new TranslatableText(KEY + "text.hide_safe.tooltip");
       }
       for (Field<?> field : fields) {
         if (field.widget.isMouseOver(mouseX, mouseY)) {
@@ -200,7 +202,7 @@ public class LLConfigScreen extends Screen {
     private int contentHeight;
 
     SettingsList() {
-      super(0, 0, ROW_WIDTH + 10, 0, Text.empty());
+      super(0, 0, ROW_WIDTH + 10, 0, new LiteralText(""));
     }
 
     void add(ClickableWidget... row) {
@@ -242,7 +244,7 @@ public class LLConfigScreen extends Screen {
       private boolean grabbed;
 
       Scrollbar() {
-        super(0, 0, 8, 0, Text.empty());
+        super(0, 0, 8, 0, new LiteralText(""));
       }
 
       void refresh() {
@@ -404,7 +406,7 @@ public class LLConfigScreen extends Screen {
       edited.save();
     } catch (IOException e) {
       LOGGER.error("Could not save the settings to {}", Config.getPath(), e);
-      saveError = Text.translatable(KEY + "save_failed",
+      saveError = new TranslatableText(KEY + "save_failed",
           Config.getPath().getFileName().toString(), describe(e));
       updateStatus();
       return;
@@ -446,7 +448,7 @@ public class LLConfigScreen extends Screen {
     List<Text> problems = new ArrayList<>();
     for (Field<?> field : fields) {
       if (field.error() != null) {
-        problems.add(Text.empty().append(field.label).append(": ").append(field.error()));
+        problems.add(new LiteralText("").append(field.label).append(": ").append(field.error()));
       }
     }
     if (saveButton != null) {
@@ -460,27 +462,27 @@ public class LLConfigScreen extends Screen {
     } else if (!problems.isEmpty()) {
       Text message = problems.get(0);
       if (problems.size() > 1) {
-        message = Text.empty().append(message).append(" ")
-            .append(Text.translatable(KEY + "more_problems", problems.size() - 1));
+        message = new LiteralText("").append(message).append(" ")
+            .append(new TranslatableText(KEY + "more_problems", problems.size() - 1));
       }
       status.show(message, ERROR_COLOR);
     } else if (Config.isFileUnreadable()) {
-      status.show(Text.translatable(KEY + "file_unreadable"), NOTICE_COLOR);
+      status.show(new TranslatableText(KEY + "file_unreadable"), NOTICE_COLOR);
     } else {
-      status.show(Text.empty(), TEXT_COLOR);
+      status.show(new LiteralText(""), TEXT_COLOR);
     }
   }
 
   // ------------------------------------------------------------------ rows --
 
   private static Text label(String key) {
-    return Text.translatable(KEY + key);
+    return new TranslatableText(KEY + key);
   }
 
   private void section(SettingsList content, String key) {
     content.contentHeight += 6;
     content.add(new TextWidget(ROW_WIDTH, 16,
-        Text.translatable(KEY + "section." + key).formatted(Formatting.BOLD)));
+        new TranslatableText(KEY + "section." + key).formatted(Formatting.BOLD)));
   }
 
   private void row(SettingsList content, String key, ClickableWidget... inputs) {
@@ -525,7 +527,7 @@ public class LLConfigScreen extends Screen {
   }
 
   private static Text range(Object min, Object max) {
-    return Text.translatable(KEY + "range", String.valueOf(min), String.valueOf(max));
+    return new TranslatableText(KEY + "range", String.valueOf(min), String.valueOf(max));
   }
 
   private void integerField(SettingsList content, String key, int min, int max,
@@ -539,7 +541,7 @@ public class LLConfigScreen extends Screen {
           return Result.ok(value);
         }
       }
-      return Result.error(Text.translatable(KEY + "error.integer", min, max));
+      return Result.error(new TranslatableText(KEY + "error.integer", min, max));
     }, box));
     row(content, key, box);
   }
@@ -555,7 +557,7 @@ public class LLConfigScreen extends Screen {
           return Result.ok(value);
         }
       }
-      return Result.error(Text.translatable(KEY + "error.decimal", String.valueOf(min),
+      return Result.error(new TranslatableText(KEY + "error.decimal", String.valueOf(min),
           String.valueOf(max)));
     }, box));
     row(content, key, box);
@@ -563,7 +565,7 @@ public class LLConfigScreen extends Screen {
 
   private void colorField(SettingsList content, String key,
       Function<Config, Config.Hex> getter, BiConsumer<Config, Config.Hex> setter) {
-    TextFieldWidget box = editBox(key, INPUT_WIDTH - SPACING - SWATCH_SIZE, Text.literal("RRGGBB"));
+    TextFieldWidget box = editBox(key, INPUT_WIDTH - SPACING - SWATCH_SIZE, new LiteralText("RRGGBB"));
     ColorSwatch swatch = new ColorSwatch();
     Field<Config.Hex> field = new Field<>(key, getter, setter,
         hex -> String.format("%06X", hex.value & 0x00FFFFFF), text -> {
@@ -573,7 +575,7 @@ public class LLConfigScreen extends Screen {
         // The YAML reader always stores colors as opaque ARGB.
         return Result.ok(new Config.Hex(0xFF000000 | Integer.parseInt(digits, 16)));
       }
-      return Result.error(Text.translatable(KEY + "error.color"));
+      return Result.error(new TranslatableText(KEY + "error.color"));
     }, box);
     field.onValidated = hex -> swatch.color = hex != null ? hex.value : null;
     addField(field);
@@ -696,7 +698,7 @@ public class LLConfigScreen extends Screen {
       fill(matrices, x, y, x + width, y + height, focused ? 0xFFFFFFFF : 0xFFA0A0A0);
       fill(matrices, x + 1, y + 1, x + width - 1, y + height - 1, 0xFF000000);
       if (value.isEmpty() && !focused) {
-        textRenderer.drawWithShadow(matrices, Text.translatable(KEY + "block.placeholder")
+        textRenderer.drawWithShadow(matrices, new TranslatableText(KEY + "block.placeholder")
             .formatted(Formatting.DARK_GRAY), x + 4, y + 4, TEXT_COLOR);
       }
       int cursor = selection.getSelectionStart();
@@ -757,12 +759,12 @@ public class LLConfigScreen extends Screen {
       }
       Identifier id = Identifier.tryParse(trimmed);
       if (id == null) {
-        return Result.error(Text.translatable(KEY + "error.block_id", i + 1, trimmed));
+        return Result.error(new TranslatableText(KEY + "error.block_id", i + 1, trimmed));
       }
       if (Registry.BLOCK.containsId(id)) {
         ids.add(id.toString());
       } else {
-        return Result.error(Text.translatable(KEY + "error.unknown_block", i + 1, trimmed));
+        return Result.error(new TranslatableText(KEY + "error.unknown_block", i + 1, trimmed));
       }
     }
     return Result.ok(ids);
@@ -822,7 +824,7 @@ public class LLConfigScreen extends Screen {
       this.text = text;
       this.setText = setText;
       this.setTextColor = setTextColor;
-      this.hint = Text.translatable(KEY + key + ".tooltip");
+      this.hint = new TranslatableText(KEY + key + ".tooltip");
       listen.accept(value -> {
         validate();
         onEdited();
@@ -856,7 +858,7 @@ public class LLConfigScreen extends Screen {
     private Integer color;
 
     ColorSwatch() {
-      super(0, 0, SWATCH_SIZE, SWATCH_SIZE, Text.empty());
+      super(0, 0, SWATCH_SIZE, SWATCH_SIZE, new LiteralText(""));
       active = false;
     }
 
@@ -888,7 +890,7 @@ public class LLConfigScreen extends Screen {
     private int color = TEXT_COLOR;
 
     StatusLine(TextRenderer textRenderer, int width) {
-      super(0, 0, width, 2 * textRenderer.fontHeight + 2, Text.empty());
+      super(0, 0, width, 2 * textRenderer.fontHeight + 2, new LiteralText(""));
       this.textRenderer = textRenderer;
       active = false;
     }
