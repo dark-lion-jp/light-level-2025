@@ -147,7 +147,7 @@ public class LLConfigScreen extends Screen {
     status = new StatusLine(textRenderer, ROW_WIDTH);
     resetButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, new TranslatableText(KEY + "reset"),
         b -> resetToDefaults());
-    cancelButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, ScreenTexts.CANCEL, b -> close());
+    cancelButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, ScreenTexts.CANCEL, b -> onClose());
     saveButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, new TranslatableText(KEY + "save"),
         b -> save());
   }
@@ -388,7 +388,7 @@ public class LLConfigScreen extends Screen {
 
   /** Cancel and Escape leave without saving or applying anything. */
   @Override
-  public void close() {
+  public void onClose() {
     client.setScreen(parent);
   }
 
