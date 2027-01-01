@@ -1,6 +1,5 @@
 package com.dark_lion_jp.light_level_2025;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import java.io.IOException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Paths;
@@ -34,6 +33,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.text.OrderedText;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.LogManager;
+import org.lwjgl.opengl.GL11;
 
 /**
  * Settings screen for every field of the YAML config, built from vanilla widgets only. Mod Menu
@@ -363,14 +363,15 @@ public class LLConfigScreen extends Screen {
       int bottom = y + getHeight();
       net.minecraft.client.util.Window window = client.getWindow();
       double scale = window.getScaleFactor();
-      RenderSystem.enableScissor((int) (x * scale), window.getFramebufferHeight() - (int) (bottom * scale),
+      GL11.glEnable(GL11.GL_SCISSOR_TEST);
+      GL11.glScissor((int) (x * scale), window.getFramebufferHeight() - (int) (bottom * scale),
           (int) (getWidth() * scale), (int) (getHeight() * scale));
       for (AbstractButtonWidget control : controls) {
         if (control.y + control.getHeight() > y && control.y < bottom) {
           control.render(matrices, mouseX, mouseY, delta);
         }
       }
-      RenderSystem.disableScissor();
+      GL11.glDisable(GL11.GL_SCISSOR_TEST);
     }
   }
 
