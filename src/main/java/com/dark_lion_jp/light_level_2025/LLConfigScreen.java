@@ -240,6 +240,12 @@ public class LLConfigScreen extends Screen {
         super(0, 0, ROW_WIDTH + 2, 0, Text.empty());
       }
 
+      // Vanilla gates wheel and drag input on focus. Keep keyboard focus on the controls.
+      @Override
+      public boolean isFocused() {
+        return true;
+      }
+
       void refresh() {
         x = SettingsList.this.x;
         y = SettingsList.this.y;
@@ -349,9 +355,10 @@ public class LLConfigScreen extends Screen {
     public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
       scrollbar.renderButton(matrices, mouseX, mouseY, delta);
       int bottom = y + getHeight();
-      enableScissor(x, y, x + getWidth(), bottom);
       for (ClickableWidget control : controls) {
         if (control.y + control.getHeight() > y && control.y < bottom) {
+          // Each block box replaces the scissor and disables it after rendering.
+          enableScissor(x, y, x + getWidth(), bottom);
           control.render(matrices, mouseX, mouseY, delta);
         }
       }
@@ -567,6 +574,14 @@ public class LLConfigScreen extends Screen {
     Set<String> previous = getter.apply(original);
     EditBoxWidget box = new EditBoxWidget(textRenderer, 0, 0, ROW_WIDTH, LIST_HEIGHT,
         Text.translatable(KEY + "block.placeholder").formatted(Formatting.DARK_GRAY), label(key)) {
+      @Override
+      protected void renderContents(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+        // Vanilla replaces the list clip with the box interior. Intersect the two.
+        enableScissor(x + 1, Math.max(y + 1, HEADER_HEIGHT), x + getWidth() - 1,
+            Math.min(y + getHeight() - 1, HEADER_HEIGHT + scrollArea.getHeight()));
+        super.renderContents(matrices, mouseX, mouseY, delta);
+      }
+
       @Override
       public void setText(String value) {
         super.setText(value);
