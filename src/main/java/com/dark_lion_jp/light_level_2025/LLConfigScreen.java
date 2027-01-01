@@ -330,9 +330,10 @@ public class LLConfigScreen extends Screen {
     public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
       scrollbar.renderButton(matrices, mouseX, mouseY, delta);
       int bottom = getY() + getHeight();
-      enableScissor(getX(), getY(), getX() + getWidth(), bottom);
       for (ClickableWidget control : controls) {
         if (control.getY() + control.getHeight() > getY() && control.getY() < bottom) {
+          // Each block box replaces the scissor and disables it after rendering.
+          enableScissor(getX(), getY(), getX() + getWidth(), bottom);
           control.render(matrices, mouseX, mouseY, delta);
         }
       }
@@ -526,6 +527,14 @@ public class LLConfigScreen extends Screen {
     Set<String> previous = getter.apply(original);
     EditBoxWidget box = new EditBoxWidget(textRenderer, 0, 0, ROW_WIDTH, LIST_HEIGHT,
         Text.translatable(KEY + "block.placeholder").formatted(Formatting.DARK_GRAY), label(key)) {
+      @Override
+      protected void renderContents(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+        // Vanilla replaces the list clip with the box interior. Intersect the two.
+        enableScissor(getX() + 1, Math.max(getY() + 1, HEADER_HEIGHT), getX() + getWidth() - 1,
+            Math.min(getY() + getHeight() - 1, HEADER_HEIGHT + scrollArea.getHeight()));
+        super.renderContents(matrices, mouseX, mouseY, delta);
+      }
+
       @Override
       public void setText(String value) {
         super.setText(value);
