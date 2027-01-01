@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import net.minecraft.util.Formatting;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.gui.widget.AbstractButtonWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.util.SelectionManager;
@@ -192,23 +192,23 @@ public class LLConfigScreen extends Screen {
 
   // 1.21.5 has no ScrollableLayoutWidget. Move the controls with the layout so mouse
   // coordinates and tooltips follow their visible positions.
-  private final class SettingsList extends ClickableWidget implements ParentElement {
+  private final class SettingsList extends AbstractButtonWidget implements ParentElement {
     private Element focusedChild;
     private boolean dragging;
-    private final List<ClickableWidget> controls = new ArrayList<>();
+    private final List<AbstractButtonWidget> controls = new ArrayList<>();
     private int contentHeight;
 
     SettingsList() {
       super(0, 0, ROW_WIDTH + 10, 0, new LiteralText(""));
     }
 
-    void add(ClickableWidget... row) {
+    void add(AbstractButtonWidget... row) {
       int rowHeight = 0;
-      for (ClickableWidget control : row) {
+      for (AbstractButtonWidget control : row) {
         rowHeight = Math.max(rowHeight, control.getHeight());
       }
       int left = 0;
-      for (ClickableWidget control : row) {
+      for (AbstractButtonWidget control : row) {
         controls.add(control);
         int dx = left;
         int dy = contentHeight + (rowHeight - control.getHeight()) / 2;
@@ -228,7 +228,7 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    public List<ClickableWidget> children() {
+    public List<AbstractButtonWidget> children() {
       return controls;
     }
 
@@ -236,7 +236,7 @@ public class LLConfigScreen extends Screen {
     private final Scrollbar scrollbar = new Scrollbar();
 
     // 1.19 predates ScrollableWidget. Keep the thumb outside the controls.
-    private final class Scrollbar extends ClickableWidget {
+    private final class Scrollbar extends AbstractButtonWidget {
       private double offset;
       private boolean grabbed;
 
@@ -349,8 +349,8 @@ public class LLConfigScreen extends Screen {
     @Override
     public void setFocused(Element child) {
       focusedChild = child;
-      if (child instanceof ClickableWidget) {
-        ClickableWidget widget = (ClickableWidget) child;
+      if (child instanceof AbstractButtonWidget) {
+        AbstractButtonWidget widget = (AbstractButtonWidget) child;
         int top = widget.y - y;
         int bottom = top + widget.getHeight() - getHeight();
         scrollbar.scrollBy(top < 0 ? top : Math.max(0, bottom));
@@ -365,7 +365,7 @@ public class LLConfigScreen extends Screen {
       double scale = window.getScaleFactor();
       RenderSystem.enableScissor((int) (x * scale), window.getFramebufferHeight() - (int) (bottom * scale),
           (int) (getWidth() * scale), (int) (getHeight() * scale));
-      for (ClickableWidget control : controls) {
+      for (AbstractButtonWidget control : controls) {
         if (control.y + control.getHeight() > y && control.y < bottom) {
           control.render(matrices, mouseX, mouseY, delta);
         }
@@ -474,15 +474,15 @@ public class LLConfigScreen extends Screen {
         new TranslatableText(KEY + "section." + key).formatted(Formatting.BOLD)));
   }
 
-  private void row(SettingsList content, String key, ClickableWidget... inputs) {
+  private void row(SettingsList content, String key, AbstractButtonWidget... inputs) {
     // Fixed width keeps the inputs in one column; longer labels are clipped.
-    ClickableWidget[] row = new ClickableWidget[inputs.length + 1];
+    AbstractButtonWidget[] row = new AbstractButtonWidget[inputs.length + 1];
     row[0] = new TextWidget(LABEL_WIDTH, 20, label(key));
     System.arraycopy(inputs, 0, row, 1, inputs.length);
     content.add(row);
   }
 
-  private final class TextWidget extends ClickableWidget {
+  private final class TextWidget extends AbstractButtonWidget {
     TextWidget(int width, int height, Text text) {
       super(0, 0, width, height, text);
       active = false;
@@ -567,7 +567,7 @@ public class LLConfigScreen extends Screen {
   }
 
   // 1.19 has no EditBoxWidget. Use the book editor's selection and clipboard handling.
-  private final class BlockListBox extends ClickableWidget {
+  private final class BlockListBox extends AbstractButtonWidget {
     private final class Line {
       final int start;
       final String text;
@@ -605,7 +605,7 @@ public class LLConfigScreen extends Screen {
 
     void setText(String value) {
       update(value);
-      selection.moveCursorTo(0, false);
+      selection.method_27560(0, false);
       first = 0; // show the list from its first entry
     }
 
@@ -644,7 +644,7 @@ public class LLConfigScreen extends Screen {
 
     private void move(int index, int pixels, boolean select) {
       Line line = lines.get(Math.max(0, Math.min(lines.size() - 1, index)));
-      selection.moveCursorTo(line.start + textRenderer.trimToWidth(line.text, Math.max(0, pixels)).length(), select);
+      selection.method_27560(line.start + textRenderer.trimToWidth(line.text, Math.max(0, pixels)).length(), select);
       revealCursor();
     }
 
@@ -681,7 +681,7 @@ public class LLConfigScreen extends Screen {
         move(row() + (key == GLFW.GLFW_KEY_UP ? -1 : 1),
             column(line, selection.getSelectionStart()), hasShiftDown());
       } else if (!hasControlDown() && (key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END)) {
-        selection.moveCursorTo(line.start + (key == GLFW.GLFW_KEY_HOME ? 0 : line.text.length()), hasShiftDown());
+        selection.method_27560(line.start + (key == GLFW.GLFW_KEY_HOME ? 0 : line.text.length()), hasShiftDown());
       } else if (!selection.handleSpecialKey(key) && key != GLFW.GLFW_KEY_DELETE) {
         return false;
       }
@@ -795,7 +795,7 @@ public class LLConfigScreen extends Screen {
     private final BiConsumer<Config, T> setter;
     private final Function<T, String> formatter;
     private final Function<String, Result<T>> parser;
-    private final ClickableWidget widget;
+    private final AbstractButtonWidget widget;
     private final Supplier<String> text;
     private final Consumer<String> setText;
     private final IntConsumer setTextColor;
@@ -811,7 +811,7 @@ public class LLConfigScreen extends Screen {
     }
 
     Field(String key, Function<Config, T> getter, BiConsumer<Config, T> setter,
-        Function<T, String> formatter, Function<String, Result<T>> parser, ClickableWidget widget,
+        Function<T, String> formatter, Function<String, Result<T>> parser, AbstractButtonWidget widget,
         Supplier<String> text, Consumer<String> setText, IntConsumer setTextColor,
         Consumer<Consumer<String>> listen) {
       this.label = label(key);
@@ -852,7 +852,7 @@ public class LLConfigScreen extends Screen {
   }
 
   /** A filled square showing the color typed next to it, or a cross while the input is invalid. */
-  private static final class ColorSwatch extends ClickableWidget {
+  private static final class ColorSwatch extends AbstractButtonWidget {
 
     private Integer color;
 
@@ -879,7 +879,7 @@ public class LLConfigScreen extends Screen {
   }
 
   /** Up to two centered lines for validation problems, save failures and notices. */
-  private static final class StatusLine extends ClickableWidget {
+  private static final class StatusLine extends AbstractButtonWidget {
 
     private final TextRenderer textRenderer;
     private int color = TEXT_COLOR;

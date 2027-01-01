@@ -2,7 +2,7 @@ package com.dark_lion_jp.light_level_2025;
 
 import java.util.Arrays;
 import net.fabricmc.api.ClientModInitializer;
-import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.options.KeyBinding;
 import org.lwjgl.glfw.GLFW;
 
 public class LightLevel2025 implements ClientModInitializer {
