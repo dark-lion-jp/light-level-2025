@@ -20,7 +20,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.LightType;
-import net.minecraft.world.RaycastContext;
+import net.minecraft.world.RayTraceContext;
 import net.minecraft.world.SpawnHelper;
 import net.minecraft.world.World;
 import net.minecraft.util.math.Matrix4f;
@@ -320,22 +320,22 @@ public class LLWorldRenderer {
     }
 
     // Perform a raycast from the camera to the target block to check for line-of-sight obstruction.
-    RaycastContext raycastContextOfCenter = new RaycastContext(
+    RayTraceContext raycastContextOfCenter = new RayTraceContext(
         cameraPosition,
         Vec3d.ofCenter(positionToCheck),
-        RaycastContext.ShapeType.COLLIDER,
-        RaycastContext.FluidHandling.NONE,
+        RayTraceContext.ShapeType.COLLIDER,
+        RayTraceContext.FluidHandling.NONE,
         player
     );
-    RaycastContext raycastContextOfBottomCenter = new RaycastContext(
+    RayTraceContext raycastContextOfBottomCenter = new RayTraceContext(
         cameraPosition,
         Vec3d.ofBottomCenter(positionToCheck),
-        RaycastContext.ShapeType.COLLIDER,
-        RaycastContext.FluidHandling.NONE,
+        RayTraceContext.ShapeType.COLLIDER,
+        RayTraceContext.FluidHandling.NONE,
         player
     );
-    BlockHitResult hitResultOfCenter = world.raycast(raycastContextOfCenter);
-    BlockHitResult hitResultOfBottomCenter = world.raycast(raycastContextOfBottomCenter);
+    BlockHitResult hitResultOfCenter = world.rayTrace(raycastContextOfCenter);
+    BlockHitResult hitResultOfBottomCenter = world.rayTrace(raycastContextOfBottomCenter);
     // If the raycast hits a different block before reaching the target block,
     // and that hit block is opaque, then the view is obstructed.
     if (

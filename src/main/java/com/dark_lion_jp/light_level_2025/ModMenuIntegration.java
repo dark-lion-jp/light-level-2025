@@ -1,7 +1,7 @@
 package com.dark_lion_jp.light_level_2025;
 
-import com.terraformersmc.modmenu.api.ConfigScreenFactory;
-import com.terraformersmc.modmenu.api.ModMenuApi;
+import io.github.prospector.modmenu.api.ConfigScreenFactory;
+import io.github.prospector.modmenu.api.ModMenuApi;
 
 /**
  * Optional Mod Menu entrypoint ("modmenu" in fabric.mod.json). Fabric Loader instantiates it only

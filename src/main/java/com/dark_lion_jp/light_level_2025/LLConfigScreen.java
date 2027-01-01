@@ -30,7 +30,7 @@ import net.minecraft.text.LiteralText;
 import net.minecraft.text.TranslatableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.minecraft.text.OrderedText;
+import net.minecraft.text.StringRenderable;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.LogManager;
 import org.lwjgl.opengl.GL11;
@@ -172,7 +172,7 @@ public class LLConfigScreen extends Screen {
       }
     }
     if (tip != null) {
-      renderOrderedTooltip(matrices, textRenderer.wrapLines(tip, 170), mouseX, mouseY);
+      renderTooltip(matrices, textRenderer.wrapLines(tip, 170), mouseX, mouseY);
     }
   }
 
@@ -491,8 +491,7 @@ public class LLConfigScreen extends Screen {
 
     @Override
     public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-      OrderedText line = net.minecraft.util.Language.getInstance()
-          .reorder(textRenderer.trimToWidth(getMessage(), width));
+      StringRenderable line = textRenderer.trimToWidth(getMessage(), width);
       textRenderer.drawWithShadow(matrices, line, x + width / 2 - textRenderer.getWidth(line) / 2,
           y + (height - textRenderer.fontHeight) / 2, 0xFFFFFFFF);
     }
@@ -898,7 +897,7 @@ public class LLConfigScreen extends Screen {
 
     @Override
     public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-      List<OrderedText> lines = textRenderer.wrapLines(getMessage(), getWidth());
+      List<StringRenderable> lines = textRenderer.wrapLines(getMessage(), getWidth());
       for (int i = 0; i < Math.min(2, lines.size()); i++) {
         textRenderer.drawWithShadow(matrices, lines.get(i),
             x + getWidth() / 2 - textRenderer.getWidth(lines.get(i)) / 2,

@@ -10,10 +10,6 @@ base {
     archivesName = project.archives_base_name
 }
 
-loom {
-    accessWidenerPath = file("src/main/resources/light_level_2025.accesswidener")
-}
-
 repositories {
     // Add repositories to retrieve artifacts from in here.
     // You should only use this when depending on other mods because
@@ -23,7 +19,7 @@ repositories {
     maven {
         name = 'TerraformersMC'
         url = 'https://maven.terraformersmc.com/releases/'
-        content { includeGroup('com.terraformersmc') }
+        content { includeGroup('io.github.prospector') }
     }
 }
 
@@ -37,7 +33,7 @@ dependencies {
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-    modCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
+    modCompileOnly("io.github.prospector:modmenu:${project.modmenu_version}") {
         transitive = false
     }
 
