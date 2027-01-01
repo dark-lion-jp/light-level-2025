@@ -15,7 +15,8 @@ import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import net.minecraft.util.Formatting;
 import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.util.math.MatrixStack;
+import com.dark_lion_jp.light_level_2025.mixin.SelectionAccessor;
+import com.dark_lion_jp.light_level_2025.mixin.WidgetAccessor;
 import net.minecraft.client.gui.widget.AbstractButtonWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -25,12 +26,11 @@ import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.util.registry.Registry;
-import net.minecraft.client.gui.screen.ScreenTexts;
+import net.minecraft.client.resource.language.I18n;
 import net.minecraft.text.LiteralText;
 import net.minecraft.text.TranslatableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.minecraft.text.StringRenderable;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.LogManager;
 import org.lwjgl.opengl.GL11;
@@ -130,9 +130,9 @@ public class LLConfigScreen extends Screen {
         c -> c.text.offset_y_base, (c, v) -> c.text.offset_y_base = v);
     hideSafe = original.text.hide_safe;
     hideSafeButton = new ButtonWidget(0, 0, INPUT_WIDTH, 20,
-        ScreenTexts.getToggleText(hideSafe), button -> {
+        I18n.translate(hideSafe ? "options.on" : "options.off"), button -> {
           hideSafe = !hideSafe;
-          button.setMessage(ScreenTexts.getToggleText(hideSafe));
+          button.setMessage(I18n.translate(hideSafe ? "options.on" : "options.off"));
           onEdited();
         });
     row(content, "text.hide_safe", hideSafeButton);
@@ -141,22 +141,22 @@ public class LLConfigScreen extends Screen {
     integerField(content, "cache.update_interval_frames", 1, 1200,
         c -> c.cache.update_interval_frames, (c, v) -> c.cache.update_interval_frames = v);
 
-    status = new StatusLine(textRenderer, ROW_WIDTH);
-    resetButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, new TranslatableText(KEY + "reset"),
+    status = new StatusLine(font, ROW_WIDTH);
+    resetButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, I18n.translate(KEY + "reset"),
         b -> resetToDefaults());
-    cancelButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, ScreenTexts.CANCEL, b -> onClose());
-    saveButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, new TranslatableText(KEY + "save"),
+    cancelButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, I18n.translate("gui.cancel"), b -> onClose());
+    saveButton = new ButtonWidget(0, 0, BUTTON_WIDTH, 20, I18n.translate(KEY + "save"),
         b -> save());
   }
 
   // Grids in 1.19.3 are widgets themselves. Register only the leaf controls for input.
   // 1.19.2 has no grids, so the list positions its controls directly.
   @Override
-  public void render(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-    renderBackground(matrices);
-    drawCenteredText(matrices, textRenderer, title, width / 2,
-        (HEADER_HEIGHT - textRenderer.fontHeight) / 2, 0xFFFFFFFF);
-    super.render(matrices, mouseX, mouseY, delta);
+  public void render(int mouseX, int mouseY, float delta) {
+    renderBackground();
+    drawCenteredString(font, title.getString(), width / 2,
+        (HEADER_HEIGHT - font.fontHeight) / 2, 0xFFFFFFFF);
+    super.render(mouseX, mouseY, delta);
     Text tip = null;
     if (resetButton.isMouseOver(mouseX, mouseY)) {
       tip = new TranslatableText(KEY + "reset.tooltip");
@@ -172,18 +172,18 @@ public class LLConfigScreen extends Screen {
       }
     }
     if (tip != null) {
-      renderTooltip(matrices, textRenderer.wrapLines(tip, 170), mouseX, mouseY);
+      renderTooltip(font.wrapStringToWidthAsList(tip.getString(), 170), mouseX, mouseY);
     }
   }
 
   private void positionControls() {
     status.setWidth(Math.max(ROW_WIDTH, Math.min(460, width - 20)));
     status.x = (width - status.getWidth()) / 2;
-    status.y = height - (FOOTER_HEIGHT + status.getHeight() + 26) / 2;
+    status.y = height - (FOOTER_HEIGHT + widgetHeight(status) + 26) / 2;
     resetButton.x = (width - 3 * BUTTON_WIDTH - 2 * SPACING) / 2;
     cancelButton.x = resetButton.x + BUTTON_WIDTH + SPACING;
     saveButton.x = cancelButton.x + BUTTON_WIDTH + SPACING;
-    resetButton.y = cancelButton.y = saveButton.y = status.y + status.getHeight() + 6;
+    resetButton.y = cancelButton.y = saveButton.y = status.y + widgetHeight(status) + 6;
     scrollArea.resize(height - HEADER_HEIGHT - FOOTER_HEIGHT);
     scrollArea.x = width / 2 - ROW_WIDTH / 2;
     scrollArea.y = HEADER_HEIGHT;
@@ -192,6 +192,10 @@ public class LLConfigScreen extends Screen {
 
   // 1.21.5 has no ScrollableLayoutWidget. Move the controls with the layout so mouse
   // coordinates and tooltips follow their visible positions.
+  private static int widgetHeight(AbstractButtonWidget widget) {
+    return ((WidgetAccessor) widget).lightLevel2025$getHeight();
+  }
+
   private final class SettingsList extends AbstractButtonWidget implements ParentElement {
     private Element focusedChild;
     private boolean dragging;
@@ -199,19 +203,19 @@ public class LLConfigScreen extends Screen {
     private int contentHeight;
 
     SettingsList() {
-      super(0, 0, ROW_WIDTH + 10, 0, new LiteralText(""));
+      super(0, 0, ROW_WIDTH + 10, 0, "");
     }
 
     void add(AbstractButtonWidget... row) {
       int rowHeight = 0;
       for (AbstractButtonWidget control : row) {
-        rowHeight = Math.max(rowHeight, control.getHeight());
+        rowHeight = Math.max(rowHeight, widgetHeight(control));
       }
       int left = 0;
       for (AbstractButtonWidget control : row) {
         controls.add(control);
         int dx = left;
-        int dy = contentHeight + (rowHeight - control.getHeight()) / 2;
+        int dy = contentHeight + (rowHeight - widgetHeight(control)) / 2;
         positions.add(scroll -> {
           control.x = x + dx;
           control.y = y + dy - scroll;
@@ -241,13 +245,13 @@ public class LLConfigScreen extends Screen {
       private boolean grabbed;
 
       Scrollbar() {
-        super(0, 0, 8, 0, new LiteralText(""));
+        super(0, 0, 8, 0, "");
       }
 
       void refresh() {
         x = SettingsList.this.x + ROW_WIDTH + 2;
         y = SettingsList.this.y;
-        height = SettingsList.this.getHeight();
+        height = SettingsList.this.height;
         scrollBy(0);
       }
 
@@ -263,12 +267,12 @@ public class LLConfigScreen extends Screen {
       }
 
       @Override
-      public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+      public void renderButton(int mouseX, int mouseY, float delta) {
         if (contentHeight > height) {
           int size = thumbHeight();
           int top = y + (int) (offset * (height - size) / (contentHeight - height));
-          fill(matrices, x, top, x + width, top + size, 0xFF808080);
-          fill(matrices, x, top, x + width - 1, top + size - 1, 0xFFC0C0C0);
+          fill(x, top, x + width, top + size, 0xFF808080);
+          fill(x, top, x + width - 1, top + size - 1, 0xFFC0C0C0);
         }
       }
 
@@ -352,23 +356,23 @@ public class LLConfigScreen extends Screen {
       if (child instanceof AbstractButtonWidget) {
         AbstractButtonWidget widget = (AbstractButtonWidget) child;
         int top = widget.y - y;
-        int bottom = top + widget.getHeight() - getHeight();
+        int bottom = top + widgetHeight(widget) - height;
         scrollbar.scrollBy(top < 0 ? top : Math.max(0, bottom));
       }
     }
 
     @Override
-    public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-      scrollbar.renderButton(matrices, mouseX, mouseY, delta);
-      int bottom = y + getHeight();
-      net.minecraft.client.util.Window window = client.getWindow();
+    public void renderButton(int mouseX, int mouseY, float delta) {
+      scrollbar.renderButton(mouseX, mouseY, delta);
+      int bottom = y + height;
+      net.minecraft.client.util.Window window = minecraft.getWindow();
       double scale = window.getScaleFactor();
       GL11.glEnable(GL11.GL_SCISSOR_TEST);
       GL11.glScissor((int) (x * scale), window.getFramebufferHeight() - (int) (bottom * scale),
-          (int) (getWidth() * scale), (int) (getHeight() * scale));
+          (int) (getWidth() * scale), (int) (height * scale));
       for (AbstractButtonWidget control : controls) {
-        if (control.y + control.getHeight() > y && control.y < bottom) {
-          control.render(matrices, mouseX, mouseY, delta);
+        if (control.y + widgetHeight(control) > y && control.y < bottom) {
+          control.render(mouseX, mouseY, delta);
         }
       }
       GL11.glDisable(GL11.GL_SCISSOR_TEST);
@@ -378,7 +382,7 @@ public class LLConfigScreen extends Screen {
   /** Cancel and Escape leave without saving or applying anything. */
   @Override
   public void onClose() {
-    client.openScreen(parent);
+    minecraft.openScreen(parent);
   }
 
   private void save() {
@@ -401,7 +405,7 @@ public class LLConfigScreen extends Screen {
       return;
     }
     LightLevel2025.setConfig(edited);
-    client.openScreen(parent);
+    minecraft.openScreen(parent);
   }
 
   /** A short reason for the status line; the log has the full stack trace. */
@@ -425,7 +429,7 @@ public class LLConfigScreen extends Screen {
       field.show(defaults);
     }
     hideSafe = defaults.text.hide_safe;
-    hideSafeButton.setMessage(ScreenTexts.getToggleText(hideSafe));
+    hideSafeButton.setMessage(I18n.translate(hideSafe ? "options.on" : "options.off"));
     onEdited();
   }
 
@@ -485,24 +489,24 @@ public class LLConfigScreen extends Screen {
 
   private final class TextWidget extends AbstractButtonWidget {
     TextWidget(int width, int height, Text text) {
-      super(0, 0, width, height, text);
+      super(0, 0, width, height, text.asFormattedString());
       active = false;
     }
 
     @Override
-    public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-      StringRenderable line = textRenderer.trimToWidth(getMessage(), width);
-      textRenderer.drawWithShadow(matrices, line, x + width / 2 - textRenderer.getWidth(line) / 2,
-          y + (height - textRenderer.fontHeight) / 2, 0xFFFFFFFF);
+    public void renderButton(int mouseX, int mouseY, float delta) {
+      String line = font.trimToWidth(getMessage(), width);
+      font.drawWithShadow(line, x + width / 2 - font.getStringWidth(line) / 2,
+          y + (height - font.fontHeight) / 2, 0xFFFFFFFF);
     }
   }
 
   private TextFieldWidget editBox(String key, int width, Text hint) {
-    TextFieldWidget box = new TextFieldWidget(textRenderer, 0, 0, width, 20, label(key)) {
+    TextFieldWidget box = new TextFieldWidget(font, 0, 0, width, 20, label(key).getString()) {
       @Override
-      public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+      public void renderButton(int mouseX, int mouseY, float delta) {
         setSuggestion(getText().isEmpty() ? hint.getString() : null);
-        super.renderButton(matrices, mouseX, mouseY, delta);
+        super.renderButton(mouseX, mouseY, delta);
       }
     };
     box.setMaxLength(64);
@@ -581,18 +585,26 @@ public class LLConfigScreen extends Screen {
     private final List<Line> lines = new ArrayList<>();
     private String value = "";
     private Consumer<String> listener = ignored -> {};
-    private final SelectionManager selection = new SelectionManager(this::getText, this::update,
-        SelectionManager.makeClipboardGetter(client), SelectionManager.makeClipboardSetter(client),
-        ignored -> true);
+    private final SelectionManager selection =
+        new SelectionManager(minecraft, this::getText, this::update, Integer.MAX_VALUE);
+    private final SelectionAccessor editor = (SelectionAccessor) selection;
+
+    private void setCursor(int position, boolean select) {
+      editor.lightLevel2025$setCursor(position);
+      if (!select) {
+        editor.lightLevel2025$setAnchor(position);
+      }
+    }
+
     private int first;
 
     BlockListBox(Text label) {
-      super(0, 0, ROW_WIDTH, LIST_HEIGHT, label);
+      super(0, 0, ROW_WIDTH, LIST_HEIGHT, label.getString());
     }
 
     @Override
-    protected net.minecraft.text.MutableText getNarrationMessage() {
-      return getMessage().copy().append(" ").append(value);
+    protected String getNarrationMessage() {
+      return getMessage() + " " + value;
     }
 
     String getText() {
@@ -605,17 +617,25 @@ public class LLConfigScreen extends Screen {
 
     void setText(String value) {
       update(value);
-      selection.method_27560(0, false);
+      setCursor(0, false);
       first = 0; // show the list from its first entry
     }
 
     private void update(String text) {
       value = text;
       lines.clear();
-      textRenderer.getTextHandler().wrapLines(text, width - 10, net.minecraft.text.Style.EMPTY,
-          false, (style, start, end) -> lines.add(new Line(start, text.substring(start, end))));
-      if (lines.isEmpty() || text.endsWith("\n")) {
-        lines.add(new Line(text.length(), ""));
+      int start = 0;
+      for (String entry : text.split("\n", -1)) {
+        int end = start + entry.length();
+        do {
+          String line = font.trimToWidth(text.substring(start, end), width - 10);
+          if (line.isEmpty() && start < end) {
+            line = text.substring(start, start + 1);
+          }
+          lines.add(new Line(start, line));
+          start += line.length();
+        } while (start < end);
+        start++;
       }
       listener.accept(text);
     }
@@ -629,7 +649,7 @@ public class LLConfigScreen extends Screen {
     }
 
     private int visibleRows() {
-      return (height - 8) / textRenderer.fontHeight;
+      return (height - 8) / font.fontHeight;
     }
 
     private void revealCursor() {
@@ -639,23 +659,23 @@ public class LLConfigScreen extends Screen {
 
     private int column(Line line, int index) {
       int count = Math.max(0, Math.min(line.text.length(), index - line.start));
-      return textRenderer.getWidth(line.text.substring(0, count));
+      return font.getStringWidth(line.text.substring(0, count));
     }
 
     private void move(int index, int pixels, boolean select) {
       Line line = lines.get(Math.max(0, Math.min(lines.size() - 1, index)));
-      selection.method_27560(line.start + textRenderer.trimToWidth(line.text, Math.max(0, pixels)).length(), select);
+      setCursor(line.start + font.trimToWidth(line.text, Math.max(0, pixels)).length(), select);
       revealCursor();
     }
 
     @Override
     public void onClick(double mouseX, double mouseY) {
-      move(first + (int) (mouseY - y - 4) / textRenderer.fontHeight, (int) mouseX - x - 4, hasShiftDown());
+      move(first + (int) (mouseY - y - 4) / font.fontHeight, (int) mouseX - x - 4, hasShiftDown());
     }
 
     @Override
     public void onDrag(double mouseX, double mouseY, double dx, double dy) {
-      move(first + (int) (mouseY - y - 4) / textRenderer.fontHeight, (int) mouseX - x - 4, true);
+      move(first + (int) (mouseY - y - 4) / font.fontHeight, (int) mouseX - x - 4, true);
     }
 
     @Override
@@ -676,12 +696,15 @@ public class LLConfigScreen extends Screen {
     public boolean keyPressed(int key, int scanCode, int modifiers) {
       Line line = lines.get(row());
       if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-        selection.insert("\n");
+        editor.lightLevel2025$insert("\n");
+      } else if (isPaste(key)) {
+        // The 1.15 book editor strips line breaks on paste.
+        editor.lightLevel2025$insert(minecraft.keyboard.getClipboard().replace("\r", ""));
       } else if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
         move(row() + (key == GLFW.GLFW_KEY_UP ? -1 : 1),
             column(line, selection.getSelectionStart()), hasShiftDown());
       } else if (!hasControlDown() && (key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END)) {
-        selection.method_27560(line.start + (key == GLFW.GLFW_KEY_HOME ? 0 : line.text.length()), hasShiftDown());
+        setCursor(line.start + (key == GLFW.GLFW_KEY_HOME ? 0 : line.text.length()), hasShiftDown());
       } else if (!selection.handleSpecialKey(key) && key != GLFW.GLFW_KEY_DELETE) {
         return false;
       }
@@ -690,27 +713,27 @@ public class LLConfigScreen extends Screen {
     }
 
     @Override
-    public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+    public void renderButton(int mouseX, int mouseY, float delta) {
       boolean focused = scrollArea.getFocused() == this && LLConfigScreen.this.getFocused() == scrollArea;
-      fill(matrices, x, y, x + width, y + height, focused ? 0xFFFFFFFF : 0xFFA0A0A0);
-      fill(matrices, x + 1, y + 1, x + width - 1, y + height - 1, 0xFF000000);
+      fill(x, y, x + width, y + height, focused ? 0xFFFFFFFF : 0xFFA0A0A0);
+      fill(x + 1, y + 1, x + width - 1, y + height - 1, 0xFF000000);
       if (value.isEmpty() && !focused) {
-        textRenderer.drawWithShadow(matrices, new TranslatableText(KEY + "block.placeholder")
-            .formatted(Formatting.DARK_GRAY), x + 4, y + 4, TEXT_COLOR);
+        font.drawWithShadow(new TranslatableText(KEY + "block.placeholder")
+            .formatted(Formatting.DARK_GRAY).asFormattedString(), x + 4, y + 4, TEXT_COLOR);
       }
       int cursor = selection.getSelectionStart();
       int anchor = selection.getSelectionEnd();
       for (int i = first; i < Math.min(lines.size(), first + visibleRows()); i++) {
         Line line = lines.get(i);
-        int top = y + 4 + (i - first) * textRenderer.fontHeight;
+        int top = y + 4 + (i - first) * font.fontHeight;
         int left = x + 4 + column(line, cursor);
         int right = x + 4 + column(line, anchor);
         if (left != right) {
-          fill(matrices, left, top - 1, right, top + textRenderer.fontHeight, 0xFF0000FF);
+          fill(left, top - 1, right, top + font.fontHeight, 0xFF0000FF);
         }
-        textRenderer.drawWithShadow(matrices, line.text, x + 4, top, TEXT_COLOR);
+        font.drawWithShadow(line.text, x + 4, top, TEXT_COLOR);
         if (focused && i == row() && System.currentTimeMillis() / 300 % 2 == 0) {
-          fill(matrices, left, top - 1, left + 1, top + textRenderer.fontHeight, TEXT_COLOR);
+          fill(left, top - 1, left + 1, top + font.fontHeight, TEXT_COLOR);
         }
       }
     }
@@ -857,22 +880,22 @@ public class LLConfigScreen extends Screen {
     private Integer color;
 
     ColorSwatch() {
-      super(0, 0, SWATCH_SIZE, SWATCH_SIZE, new LiteralText(""));
+      super(0, 0, SWATCH_SIZE, SWATCH_SIZE, "");
       active = false;
     }
 
     @Override
-    public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
+    public void renderButton(int mouseX, int mouseY, float delta) {
       int right = x + getWidth();
-      int bottom = y + getHeight();
-      fill(matrices, x, y, right, bottom, 0xFFA0A0A0);
-      fill(matrices, x + 1, y + 1, right - 1, bottom - 1, 0xFF000000);
+      int bottom = y + height;
+      fill(x, y, right, bottom, 0xFFA0A0A0);
+      fill(x + 1, y + 1, right - 1, bottom - 1, 0xFF000000);
       if (color != null) {
-        fill(matrices, x + 2, y + 2, right - 2, bottom - 2, color);
+        fill(x + 2, y + 2, right - 2, bottom - 2, color);
       } else {
         for (int i = 3; i < getWidth() - 3; i++) {
-          fill(matrices, x + i, y + i, x + i + 1, y + i + 1, ERROR_COLOR);
-          fill(matrices, right - i - 1, y + i, right - i, y + i + 1, ERROR_COLOR);
+          fill(x + i, y + i, x + i + 1, y + i + 1, ERROR_COLOR);
+          fill(right - i - 1, y + i, right - i, y + i + 1, ERROR_COLOR);
         }
       }
     }
@@ -881,27 +904,27 @@ public class LLConfigScreen extends Screen {
   /** Up to two centered lines for validation problems, save failures and notices. */
   private static final class StatusLine extends AbstractButtonWidget {
 
-    private final TextRenderer textRenderer;
+    private final TextRenderer font;
     private int color = TEXT_COLOR;
 
-    StatusLine(TextRenderer textRenderer, int width) {
-      super(0, 0, width, 2 * textRenderer.fontHeight + 2, new LiteralText(""));
-      this.textRenderer = textRenderer;
+    StatusLine(TextRenderer font, int width) {
+      super(0, 0, width, 2 * font.fontHeight + 2, "");
+      this.font = font;
       active = false;
     }
 
     void show(Text message, int color) {
-      setMessage(message);
+      setMessage(message.getString());
       this.color = color;
     }
 
     @Override
-    public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
-      List<StringRenderable> lines = textRenderer.wrapLines(getMessage(), getWidth());
+    public void renderButton(int mouseX, int mouseY, float delta) {
+      List<String> lines = font.wrapStringToWidthAsList(getMessage(), getWidth());
       for (int i = 0; i < Math.min(2, lines.size()); i++) {
-        textRenderer.drawWithShadow(matrices, lines.get(i),
-            x + getWidth() / 2 - textRenderer.getWidth(lines.get(i)) / 2,
-            y + i * (textRenderer.fontHeight + 2), color);
+        font.drawWithShadow(lines.get(i),
+            x + getWidth() / 2 - font.getStringWidth(lines.get(i)) / 2,
+            y + i * (font.fontHeight + 2), color);
       }
     }
   }

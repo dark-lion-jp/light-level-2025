@@ -1,7 +1,7 @@
 <div style="display: inline">
-  <img src="https://img.shields.io/badge/Minecraft-1.16-white">
+  <img src="https://img.shields.io/badge/Minecraft-1.15.2-white">
   <img src="https://img.shields.io/badge/Fabric_Loader-0.16.12-white">
-  <img src="https://img.shields.io/github/actions/workflow/status/dark-lion-jp/light-level-2025/build.yml?branch=1.16">
+  <img src="https://img.shields.io/github/actions/workflow/status/dark-lion-jp/light-level-2025/build.yml?branch=1.15.2">
 </div>
 
 # Light Level 2025
@@ -20,7 +20,7 @@ You can find the dependencies in the description of each release.
 - **Fabric Loader**  
   [Download](https://fabricmc.net/use/installer/) from fabricmc.net
 
-- **Mod Menu 1.14.5+build.30** (optional, for in-game settings, requires Fabric Resource Loader v0)
+- **Mod Menu 1.10.7** (optional, for in-game settings)
   [Download](https://modrinth.com/mod/modmenu/version/3gwnUSKz) from Modrinth
 
 ## Features

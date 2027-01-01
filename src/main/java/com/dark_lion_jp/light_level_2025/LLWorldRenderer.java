@@ -11,10 +11,11 @@ import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.client.util.math.Vector3f;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.Identifier;
+import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -23,7 +24,7 @@ import net.minecraft.world.LightType;
 import net.minecraft.world.RayTraceContext;
 import net.minecraft.world.SpawnHelper;
 import net.minecraft.world.World;
-import net.minecraft.util.math.Matrix4f;
+import net.minecraft.client.util.math.Matrix4f;
 import net.minecraft.util.math.Quaternion;
 
 public class LLWorldRenderer {
@@ -32,6 +33,7 @@ public class LLWorldRenderer {
 
   private static final List<BlockCached> blocksCached = new ArrayList<>();
   private static final int MAX_LIGHT_COORDINATE = 0xF000F0;
+  private static final Vector3f TEXT_DEPTH_CORRECTION = new Vector3f(0, 0, -0.001f);
   private static final int SAFE_LIGHT = 8;
   private static final int NETHER_SAFE_LIGHT = 12;
   private static int frameCounter = 0;
@@ -98,9 +100,11 @@ public class LLWorldRenderer {
     matrices.scale(-textScale, -textScale, -textScale);
 
     // Draw the text with shadow.
-    float x = -textRenderer.getWidth(textToDraw) / 2.0f;
+    float x = -textRenderer.getStringWidth(textToDraw) / 2.0f;
     float y = -textRenderer.fontHeight / 2.0f;
     Matrix4f positionMatrix = matrices.peek().getModel();
+    // 1.15.2 adds 0.001 to camera Z even when drawing without a shadow.
+    positionMatrix.addToLastColumn(TEXT_DEPTH_CORRECTION);
     // 1.19.2 adds 0.03 directly to camera Z. Apply it in scaled text space as in 1.19.3.
     int shadowColor = (textColor & 0xFF000000) | ((textColor & 0xFCFCFC) >>> 2);
     textRenderer.draw(textToDraw, x + 1, y + 1, shadowColor, false, positionMatrix,
@@ -123,8 +127,8 @@ public class LLWorldRenderer {
    */
   private static int getTextColor(World world, int blockLightLevel, int skyLightLevel) {
     Config.Hex textColorHex;
-    Identifier currentDimension = world.getRegistryKey().getValue();
-    if (currentDimension.equals(World.OVERWORLD.getValue())) {
+    DimensionType currentDimension = world.getDimension().getType();
+    if (currentDimension.equals(DimensionType.OVERWORLD)) {
       if (blockLightLevel >= SAFE_LIGHT) {
         textColorHex = config.text.color.safe;
       } else if (skyLightLevel >= SAFE_LIGHT) {
@@ -132,13 +136,13 @@ public class LLWorldRenderer {
       } else {
         textColorHex = config.text.color.danger;
       }
-    } else if (currentDimension.equals(World.NETHER.getValue())) {
+    } else if (currentDimension.equals(DimensionType.THE_NETHER)) {
       if (blockLightLevel >= NETHER_SAFE_LIGHT) {
         textColorHex = config.text.color.safe;
       } else {
         textColorHex = config.text.color.danger;
       }
-    } else if (currentDimension.equals(World.END.getValue())) {
+    } else if (currentDimension.equals(DimensionType.THE_END)) {
       if (blockLightLevel >= SAFE_LIGHT) {
         textColorHex = config.text.color.safe;
       } else {
@@ -194,16 +198,16 @@ public class LLWorldRenderer {
    */
   private static boolean isLightLevelSafe(World world, int blockLightLevel) {
     // Retrieve the current dimension's identifier
-    Identifier currentDimension = world.getRegistryKey().getValue();
+    DimensionType currentDimension = world.getDimension().getType();
 
     // Check safety rules based on the dimension
-    if (currentDimension.equals(World.OVERWORLD.getValue())) {
+    if (currentDimension.equals(DimensionType.OVERWORLD)) {
       // In Overworld, light level >= 8 is safe
       return blockLightLevel >= SAFE_LIGHT;
-    } else if (currentDimension.equals(World.NETHER.getValue())) {
+    } else if (currentDimension.equals(DimensionType.THE_NETHER)) {
       // In Nether, light level > 11 is safe
       return blockLightLevel >= NETHER_SAFE_LIGHT;
-    } else if (currentDimension.equals(World.END.getValue())) {
+    } else if (currentDimension.equals(DimensionType.THE_END)) {
       // In The End, light level >= 8 is safe
       return blockLightLevel >= SAFE_LIGHT;
     } else {
@@ -304,13 +308,13 @@ public class LLWorldRenderer {
 
     if (!blockStateToCheck.getCollisionShape(world, positionToCheck).isEmpty()
         || !SpawnHelper.isClearForSpawn(world, positionToCheck, blockStateToCheck,
-            blockStateToCheck.getFluidState(), mob)) {
+            blockStateToCheck.getFluidState())) {
       return false;
     }
 
     BlockPos head = positionToCheck.up();
     BlockState headState = world.getBlockState(head);
-    if (!SpawnHelper.isClearForSpawn(world, head, headState, headState.getFluidState(), mob)) {
+    if (!SpawnHelper.isClearForSpawn(world, head, headState, headState.getFluidState())) {
       return false;
     }
 
@@ -322,14 +326,14 @@ public class LLWorldRenderer {
     // Perform a raycast from the camera to the target block to check for line-of-sight obstruction.
     RayTraceContext raycastContextOfCenter = new RayTraceContext(
         cameraPosition,
-        Vec3d.ofCenter(positionToCheck),
+        new Vec3d(positionToCheck).add(0.5, 0.5, 0.5),
         RayTraceContext.ShapeType.COLLIDER,
         RayTraceContext.FluidHandling.NONE,
         player
     );
     RayTraceContext raycastContextOfBottomCenter = new RayTraceContext(
         cameraPosition,
-        Vec3d.ofBottomCenter(positionToCheck),
+        new Vec3d(positionToCheck).add(0.5, 0, 0.5),
         RayTraceContext.ShapeType.COLLIDER,
         RayTraceContext.FluidHandling.NONE,
         player
@@ -351,10 +355,10 @@ public class LLWorldRenderer {
   }
 
   private static EntityType<?> spawnMob(World world) {
-    if (world.getRegistryKey().equals(World.NETHER)) {
+    if (world.getDimension().getType().equals(DimensionType.THE_NETHER)) {
       return EntityType.MAGMA_CUBE;
     }
-    if (world.getRegistryKey().equals(World.END)) {
+    if (world.getDimension().getType().equals(DimensionType.THE_END)) {
       return EntityType.ENDERMAN;
     }
     return EntityType.ZOMBIE;
@@ -434,7 +438,7 @@ public class LLWorldRenderer {
           }
           float textScale =
               shouldShowBothValues ? config.text.scale.debug : config.text.scale.normal;
-          float textWidthScaled = textRenderer.getWidth(textToRender) * textScale;
+          float textWidthScaled = textRenderer.getStringWidth(textToRender) * textScale;
           float textHeightScaled = textRenderer.fontHeight * textScale;
           float textOffsetY = getTextOffsetY(blockBoundingBoxRenderAt,
               textWidthScaled,
