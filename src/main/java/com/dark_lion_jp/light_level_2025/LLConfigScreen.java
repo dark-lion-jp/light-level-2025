@@ -389,7 +389,7 @@ public class LLConfigScreen extends Screen {
   /** Cancel and Escape leave without saving or applying anything. */
   @Override
   public void onClose() {
-    client.setScreen(parent);
+    client.openScreen(parent);
   }
 
   private void save() {
@@ -412,7 +412,7 @@ public class LLConfigScreen extends Screen {
       return;
     }
     LightLevel2025.setConfig(edited);
-    client.setScreen(parent);
+    client.openScreen(parent);
   }
 
   /** A short reason for the status line; the log has the full stack trace. */

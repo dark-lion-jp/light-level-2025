@@ -32,6 +32,7 @@ public class LLWorldRenderer {
   private static Config config;
 
   private static final List<BlockCached> blocksCached = new ArrayList<>();
+  private static final int MAX_LIGHT_COORDINATE = LightmapTextureManager.field_32767;
   private static final int SAFE_LIGHT = 8;
   private static final int NETHER_SAFE_LIGHT = 12;
   private static int frameCounter = 0;
@@ -104,10 +105,10 @@ public class LLWorldRenderer {
     // 1.19.2 adds 0.03 directly to camera Z. Apply it in scaled text space as in 1.19.3.
     int shadowColor = (textColor & 0xFF000000) | ((textColor & 0xFCFCFC) >>> 2);
     textRenderer.draw(textToDraw, x + 1, y + 1, shadowColor, false, positionMatrix,
-        bufferSource, false, 0, LightmapTextureManager.MAX_LIGHT_COORDINATE);
+        bufferSource, false, 0, MAX_LIGHT_COORDINATE);
     positionMatrix.multiplyByTranslation(0, 0, 0.03f);
     textRenderer.draw(textToDraw, x, y, textColor, false, positionMatrix,
-        bufferSource, false, 0, LightmapTextureManager.MAX_LIGHT_COORDINATE);
+        bufferSource, false, 0, MAX_LIGHT_COORDINATE);
 
     matrices.pop();
   }
