@@ -14,14 +14,16 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.util.registry.Registry;
 import net.minecraft.util.Identifier;
 import net.minecraft.block.Block;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 public class Config {
 
@@ -98,7 +100,7 @@ public class Config {
     }
   }
 
-  private static final Logger LOGGER = LoggerFactory.getLogger("light-level-2025");
+  private static final Logger LOGGER = LogManager.getLogger("light-level-2025");
 
   private static final Path path = FabricLoader
       .getInstance()
@@ -120,8 +122,8 @@ public class Config {
     return path;
   }
 
-  private transient Set<Block> blockBlacklist = Set.of();
-  private transient Set<Block> blockWhitelist = Set.of();
+  private transient Set<Block> blockBlacklist = Collections.emptySet();
+  private transient Set<Block> blockWhitelist = Collections.emptySet();
 
   public Set<Block> getBlockBlacklist() {
     return blockBlacklist;
@@ -215,7 +217,7 @@ public class Config {
     Path target = Files.isSymbolicLink(path) ? path.toRealPath() : path;
     Path temporary = target.resolveSibling(target.getFileName() + ".tmp");
     try {
-      Files.writeString(temporary, buffer.toString(), StandardCharsets.UTF_8);
+      Files.write(temporary, buffer.toString().getBytes(StandardCharsets.UTF_8));
       try {
         Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING,
             StandardCopyOption.ATOMIC_MOVE);
@@ -244,7 +246,7 @@ public class Config {
 
   public void upgrade() {
     if (this.version < 4) {
-      Set.of(
+      Arrays.asList(
           "minecraft:air",
           "minecraft:barrier",
           "minecraft:bedrock",
@@ -254,7 +256,7 @@ public class Config {
           "minecraft:nether_portal",
           "minecraft:repeating_command_block"
       ).forEach(block.blacklist::remove);
-      Set.of(
+      Arrays.asList(
           "minecraft:mud",
           "minecraft:slime_block",
           "minecraft:soul_sand"

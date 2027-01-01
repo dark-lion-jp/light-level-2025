@@ -3,7 +3,7 @@ package com.dark_lion_jp.light_level_2025;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.io.IOException;
 import java.nio.file.FileSystemException;
-import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,14 +19,11 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.util.SelectionManager;
 import net.minecraft.client.gui.ParentElement;
 import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.screen.narration.NarrationPart;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.util.registry.Registry;
 import net.minecraft.client.gui.screen.ScreenTexts;
@@ -35,8 +32,8 @@ import net.minecraft.text.TranslatableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.text.OrderedText;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.apache.logging.log4j.Logger;
+import org.apache.logging.log4j.LogManager;
 
 /**
  * Settings screen for every field of the YAML config, built from vanilla widgets only. Mod Menu
@@ -45,7 +42,7 @@ import org.slf4j.LoggerFactory;
  */
 public class LLConfigScreen extends Screen {
 
-  private static final Logger LOGGER = LoggerFactory.getLogger("light-level-2025");
+  private static final Logger LOGGER = LogManager.getLogger("light-level-2025");
   private static final String KEY = "light_level_2025.config.";
 
   private static final int LABEL_WIDTH = 150;
@@ -73,7 +70,7 @@ public class LLConfigScreen extends Screen {
   private ButtonWidget cancelButton;
   private final List<Field<?>> fields = new ArrayList<>();
   private SettingsList scrollArea;
-  private CyclingButtonWidget<Boolean> hideSafeButton;
+  private ButtonWidget hideSafeButton;
   private boolean hideSafe;
   private StatusLine status;
   private ButtonWidget saveButton;
@@ -91,11 +88,11 @@ public class LLConfigScreen extends Screen {
     if (scrollArea == null) {
       createControls();
     }
-    addDrawableChild(scrollArea);
-    addDrawableChild(status);
-    addDrawableChild(resetButton);
-    addDrawableChild(cancelButton);
-    addDrawableChild(saveButton);
+    addButton(scrollArea);
+    addButton(status);
+    addButton(resetButton);
+    addButton(cancelButton);
+    addButton(saveButton);
     updateStatus();
     positionControls();
   }
@@ -132,10 +129,10 @@ public class LLConfigScreen extends Screen {
     decimalField(content, "text.offset_y_base", -4f, 4f,
         c -> c.text.offset_y_base, (c, v) -> c.text.offset_y_base = v);
     hideSafe = original.text.hide_safe;
-    hideSafeButton = CyclingButtonWidget.onOffBuilder(hideSafe)
-        .omitKeyText()
-        .build(0, 0, INPUT_WIDTH, 20, label("text.hide_safe"), (button, value) -> {
-          hideSafe = value;
+    hideSafeButton = new ButtonWidget(0, 0, INPUT_WIDTH, 20,
+        ScreenTexts.getToggleText(hideSafe), button -> {
+          hideSafe = !hideSafe;
+          button.setMessage(ScreenTexts.getToggleText(hideSafe));
           onEdited();
         });
     row(content, "text.hide_safe", hideSafeButton);
@@ -294,9 +291,6 @@ public class LLConfigScreen extends Screen {
         grabbed = false;
         return false;
       }
-
-      @Override
-      public void appendNarrations(NarrationMessageBuilder output) {}
     }
 
     @Override
@@ -355,7 +349,8 @@ public class LLConfigScreen extends Screen {
     @Override
     public void setFocused(Element child) {
       focusedChild = child;
-      if (child instanceof ClickableWidget widget) {
+      if (child instanceof ClickableWidget) {
+        ClickableWidget widget = (ClickableWidget) child;
         int top = widget.y - y;
         int bottom = top + widget.getHeight() - getHeight();
         scrollbar.scrollBy(top < 0 ? top : Math.max(0, bottom));
@@ -366,7 +361,7 @@ public class LLConfigScreen extends Screen {
     public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
       scrollbar.renderButton(matrices, mouseX, mouseY, delta);
       int bottom = y + getHeight();
-      var window = client.getWindow();
+      net.minecraft.client.util.Window window = client.getWindow();
       double scale = window.getScaleFactor();
       RenderSystem.enableScissor((int) (x * scale), window.getFramebufferHeight() - (int) (bottom * scale),
           (int) (getWidth() * scale), (int) (getHeight() * scale));
@@ -376,13 +371,6 @@ public class LLConfigScreen extends Screen {
         }
       }
       RenderSystem.disableScissor();
-    }
-
-    @Override
-    public void appendNarrations(NarrationMessageBuilder output) {
-      if (getFocused() instanceof ClickableWidget widget) {
-        widget.appendNarrations(output);
-      }
     }
   }
 
@@ -418,10 +406,11 @@ public class LLConfigScreen extends Screen {
   /** A short reason for the status line; the log has the full stack trace. */
   private static String describe(IOException e) {
     String reason = e.getClass().getSimpleName();
-    if (e instanceof FileSystemException fileError) {
+    if (e instanceof FileSystemException) {
+      FileSystemException fileError = (FileSystemException) e;
       String detail = fileError.getReason();
       if (detail == null && fileError.getFile() != null) {
-        detail = Path.of(fileError.getFile()).getFileName().toString();
+        detail = Paths.get(fileError.getFile()).getFileName().toString();
       }
       return detail == null ? reason : reason + ": " + detail;
     }
@@ -435,7 +424,7 @@ public class LLConfigScreen extends Screen {
       field.show(defaults);
     }
     hideSafe = defaults.text.hide_safe;
-    hideSafeButton.setValue(hideSafe);
+    hideSafeButton.setMessage(ScreenTexts.getToggleText(hideSafe));
     onEdited();
   }
 
@@ -503,13 +492,8 @@ public class LLConfigScreen extends Screen {
     public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
       OrderedText line = net.minecraft.util.Language.getInstance()
           .reorder(textRenderer.trimToWidth(getMessage(), width));
-      drawCenteredTextWithShadow(matrices, textRenderer, line, x + width / 2,
+      textRenderer.drawWithShadow(matrices, line, x + width / 2 - textRenderer.getWidth(line) / 2,
           y + (height - textRenderer.fontHeight) / 2, 0xFFFFFFFF);
-    }
-
-    @Override
-    public void appendNarrations(NarrationMessageBuilder output) {
-      output.put(NarrationPart.TITLE, getMessage());
     }
   }
 
@@ -584,7 +568,15 @@ public class LLConfigScreen extends Screen {
 
   // 1.19 has no EditBoxWidget. Use the book editor's selection and clipboard handling.
   private final class BlockListBox extends ClickableWidget {
-    private record Line(int start, String text) {}
+    private final class Line {
+      final int start;
+      final String text;
+
+      Line(int start, String text) {
+        this.start = start;
+        this.text = text;
+      }
+    }
 
     private final List<Line> lines = new ArrayList<>();
     private String value = "";
@@ -598,6 +590,11 @@ public class LLConfigScreen extends Screen {
       super(0, 0, ROW_WIDTH, LIST_HEIGHT, label);
     }
 
+    @Override
+    protected net.minecraft.text.MutableText getNarrationMessage() {
+      return getMessage().copy().append(" ").append(value);
+    }
+
     String getText() {
       return value;
     }
@@ -608,7 +605,7 @@ public class LLConfigScreen extends Screen {
 
     void setText(String value) {
       update(value);
-      selection.moveCursorToStart();
+      selection.moveCursorTo(0, false);
       first = 0; // show the list from its first entry
     }
 
@@ -717,11 +714,6 @@ public class LLConfigScreen extends Screen {
         }
       }
     }
-
-    @Override
-    public void appendNarrations(NarrationMessageBuilder output) {
-      output.put(NarrationPart.TITLE, getMessage().copy().append(" ").append(value));
-    }
   }
 
   private void blockListField(SettingsList content, String key,
@@ -729,7 +721,7 @@ public class LLConfigScreen extends Screen {
     Set<String> previous = getter.apply(original);
     BlockListBox box = new BlockListBox(label(key));
     addField(new Field<>(key, getter, setter, ids ->
-        String.join("\n", ids.stream().map(id -> id == null ? " " : id).toList()),
+        String.join("\n", ids.stream().map(id -> id == null ? " " : id).collect(java.util.stream.Collectors.toList())),
         text -> parseBlockList(text, previous),
         box, box::getText, box::setText, color -> {}, box::setChangeListener));
     content.add(new TextWidget(ROW_WIDTH, 12, label(key)));
@@ -777,7 +769,14 @@ public class LLConfigScreen extends Screen {
 
   // -------------------------------------------------------------- helpers --
 
-  private record Result<T>(T value, Text error) {
+  private static final class Result<T> {
+    final T value;
+    final Text error;
+
+    Result(T value, Text error) {
+      this.value = value;
+      this.error = error;
+    }
 
     static <T> Result<T> ok(T value) {
       return new Result<>(value, null);
@@ -838,17 +837,17 @@ public class LLConfigScreen extends Screen {
 
     void validate() {
       result = parser.apply(text.get());
-      boolean valid = result.error() == null;
+      boolean valid = result.error == null;
       setTextColor.accept(valid ? TEXT_COLOR : ERROR_COLOR);
-      onValidated.accept(result.value());
+      onValidated.accept(result.value);
     }
 
     Text error() {
-      return result == null ? null : result.error();
+      return result == null ? null : result.error;
     }
 
     void applyTo(Config config) {
-      setter.accept(config, result.value());
+      setter.accept(config, result.value);
     }
   }
 
@@ -877,10 +876,6 @@ public class LLConfigScreen extends Screen {
         }
       }
     }
-
-    @Override
-    public void appendNarrations(NarrationMessageBuilder output) {
-    }
   }
 
   /** Up to two centered lines for validation problems, save failures and notices. */
@@ -904,14 +899,10 @@ public class LLConfigScreen extends Screen {
     public void renderButton(MatrixStack matrices, int mouseX, int mouseY, float delta) {
       List<OrderedText> lines = textRenderer.wrapLines(getMessage(), getWidth());
       for (int i = 0; i < Math.min(2, lines.size()); i++) {
-        drawCenteredTextWithShadow(matrices, textRenderer, lines.get(i), x + getWidth() / 2,
+        textRenderer.drawWithShadow(matrices, lines.get(i),
+            x + getWidth() / 2 - textRenderer.getWidth(lines.get(i)) / 2,
             y + i * (textRenderer.fontHeight + 2), color);
       }
-    }
-
-    @Override
-    public void appendNarrations(NarrationMessageBuilder output) {
-      output.put(NarrationPart.TITLE, getMessage());
     }
   }
 }
