@@ -61,6 +61,6 @@ public class LightLevel2025 implements ClientModInitializer {
 
     // Client entrypoints run before the game options are created and loaded.
     keyToggle = new KeyBinding(TOGGLE_KEY_BIND, GLFW.GLFW_KEY_F9,
-        KeyBinding.GAMEPLAY_CATEGORY);
+        "key.categories.gameplay");
   }
 }
