@@ -32,6 +32,8 @@ public class LLWorldRenderer {
   private static Config config;
 
   private static final List<BlockCached> blocksCached = new ArrayList<>();
+  private static final int SAFE_LIGHT = 8;
+  private static final int NETHER_SAFE_LIGHT = 12;
   private static int frameCounter = 0;
 
   /**
@@ -98,7 +100,7 @@ public class LLWorldRenderer {
     // Draw the text with shadow.
     float x = -textRenderer.getWidth(textToDraw) / 2.0f;
     float y = -textRenderer.fontHeight / 2.0f;
-    Matrix4f positionMatrix = matrices.peek().getPositionMatrix();
+    Matrix4f positionMatrix = matrices.peek().getModel();
     // 1.19.2 adds 0.03 directly to camera Z. Apply it in scaled text space as in 1.19.3.
     int shadowColor = (textColor & 0xFF000000) | ((textColor & 0xFCFCFC) >>> 2);
     textRenderer.draw(textToDraw, x + 1, y + 1, shadowColor, false, positionMatrix,
@@ -123,21 +125,21 @@ public class LLWorldRenderer {
     Config.Hex textColorHex;
     Identifier currentDimension = world.getRegistryKey().getValue();
     if (currentDimension.equals(World.OVERWORLD.getValue())) {
-      if (blockLightLevel > 0) {
+      if (blockLightLevel >= SAFE_LIGHT) {
         textColorHex = config.text.color.safe;
-      } else if (skyLightLevel > 7) {
+      } else if (skyLightLevel >= SAFE_LIGHT) {
         textColorHex = config.text.color.warning;
       } else {
         textColorHex = config.text.color.danger;
       }
     } else if (currentDimension.equals(World.NETHER.getValue())) {
-      if (blockLightLevel > 11) {
+      if (blockLightLevel >= NETHER_SAFE_LIGHT) {
         textColorHex = config.text.color.safe;
       } else {
         textColorHex = config.text.color.danger;
       }
     } else if (currentDimension.equals(World.END.getValue())) {
-      if (blockLightLevel > 0) {
+      if (blockLightLevel >= SAFE_LIGHT) {
         textColorHex = config.text.color.safe;
       } else {
         textColorHex = config.text.color.danger;
@@ -196,14 +198,14 @@ public class LLWorldRenderer {
 
     // Check safety rules based on the dimension
     if (currentDimension.equals(World.OVERWORLD.getValue())) {
-      // In Overworld, light level > 0 is safe
-      return blockLightLevel > 0;
+      // In Overworld, light level >= 8 is safe
+      return blockLightLevel >= SAFE_LIGHT;
     } else if (currentDimension.equals(World.NETHER.getValue())) {
       // In Nether, light level > 11 is safe
-      return blockLightLevel > 11;
+      return blockLightLevel >= NETHER_SAFE_LIGHT;
     } else if (currentDimension.equals(World.END.getValue())) {
-      // In The End, light level > 0 is safe
-      return blockLightLevel > 0;
+      // In The End, light level >= 8 is safe
+      return blockLightLevel >= SAFE_LIGHT;
     } else {
       // For any other dimension, assume unsafe
       return false;
