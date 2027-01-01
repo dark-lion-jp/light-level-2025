@@ -1,8 +1,8 @@
 package com.dark_lion_jp.light_level_2025.mixin;
 
 import com.dark_lion_jp.light_level_2025.LightLevel2025;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.option.GameOptions;
+import net.minecraft.client.options.KeyBinding;
+import net.minecraft.client.options.GameOptions;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
