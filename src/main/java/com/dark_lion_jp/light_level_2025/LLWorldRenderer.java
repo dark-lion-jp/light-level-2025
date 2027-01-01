@@ -109,7 +109,7 @@ public class LLWorldRenderer {
     int shadowColor = (textColor & 0xFF000000) | ((textColor & 0xFCFCFC) >>> 2);
     textRenderer.draw(textToDraw, x + 1, y + 1, shadowColor, false, positionMatrix,
         bufferSource, false, 0, MAX_LIGHT_COORDINATE);
-    positionMatrix.multiply(Matrix4f.translate(0, 0, 0.03f));
+    positionMatrix.multiply(Matrix4f.method_24021(0, 0, 0.03f));
     textRenderer.draw(textToDraw, x, y, textColor, false, positionMatrix,
         bufferSource, false, 0, MAX_LIGHT_COORDINATE);
 
