@@ -1,7 +1,7 @@
 <div style="display: inline">
-  <img src="https://img.shields.io/badge/Minecraft-1.18-white">
+  <img src="https://img.shields.io/badge/Minecraft-1.17.1-white">
   <img src="https://img.shields.io/badge/Fabric_Loader-0.16.12-white">
-  <img src="https://img.shields.io/github/actions/workflow/status/dark-lion-jp/light-level-2025/build.yml?branch=1.18">
+  <img src="https://img.shields.io/github/actions/workflow/status/dark-lion-jp/light-level-2025/build.yml?branch=1.17.1">
 </div>
 
 # Light Level 2025
@@ -35,20 +35,20 @@ hex color codes.
 - **Hostile mobs cannot spawn**
     - color: green
     - conditions:
-        - block light >= 1
+        - block light >= 8
     - config field: `text.color.safe`
 
 - **Hostile mobs can spawn at night**
     - color: yellow
     - conditions:
-        - block light = 0
+        - block light <= 7
         - sky light >= 8
     - config field: `text.color.warning`
 
 - **Hostile mobs can always potentially spawn**
     - color: red
     - conditions:
-        - block light = 0
+        - block light <= 7
         - sky light <= 7
     - config field: `text.color.danger`
 
@@ -73,13 +73,13 @@ Magma cubes ignore light and can spawn at any light level.
 - **Mobs cannot spawn**
     - color: green
     - conditions:
-        - block light >= 1
+        - block light >= 8
     - config field: `text.color.safe`
 
 - **Mobs can always potentially spawn**
     - color: red
     - conditions:
-        - block light = 0
+        - block light <= 7
     - config field: `text.color.danger`
 
 ### Adjustable Text Height
