@@ -1,7 +1,8 @@
 package com.dark_lion_jp.light_level_2025;
 
-import io.github.prospector.modmenu.api.ConfigScreenFactory;
 import io.github.prospector.modmenu.api.ModMenuApi;
+import java.util.function.Function;
+import net.minecraft.client.gui.screen.Screen;
 
 /**
  * Optional Mod Menu entrypoint ("modmenu" in fabric.mod.json). Fabric Loader instantiates it only
@@ -10,7 +11,12 @@ import io.github.prospector.modmenu.api.ModMenuApi;
 public class ModMenuIntegration implements ModMenuApi {
 
   @Override
-  public ConfigScreenFactory<?> getModConfigScreenFactory() {
+  public String getModId() {
+    return "light-level-2025";
+  }
+
+  @Override
+  public Function<Screen, ? extends Screen> getConfigScreenFactory() {
     return LLConfigScreen::new;
   }
 }
