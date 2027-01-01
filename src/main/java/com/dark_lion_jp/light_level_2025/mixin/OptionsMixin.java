@@ -17,11 +17,11 @@ public class OptionsMixin {
   @Mutable
   @Shadow
   @Final
-  public KeyBinding[] allKeys;
+  public KeyBinding[] keysAll;
 
   // Before options.txt is read, so a remapped toggle key is restored and saved like vanilla keys.
   @Inject(method = "load()V", at = @At("HEAD"))
   private void addToggleKeyBinding(CallbackInfo ci) {
-    allKeys = LightLevel2025.withToggleKeyBinding(allKeys);
+    keysAll = LightLevel2025.withToggleKeyBinding(keysAll);
   }
 }
