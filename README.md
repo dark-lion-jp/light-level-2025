@@ -1,7 +1,7 @@
 <div style="display: inline">
-  <img src="https://img.shields.io/badge/Minecraft-1.14.1-white">
+  <img src="https://img.shields.io/badge/Minecraft-1.14-white">
   <img src="https://img.shields.io/badge/Fabric_Loader-0.16.12-white">
-  <img src="https://img.shields.io/github/actions/workflow/status/dark-lion-jp/light-level-2025/build.yml?branch=1.14.1">
+  <img src="https://img.shields.io/github/actions/workflow/status/dark-lion-jp/light-level-2025/build.yml?branch=1.14">
 </div>
 
 # Light Level 2025

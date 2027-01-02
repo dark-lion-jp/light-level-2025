@@ -24,7 +24,7 @@ import net.minecraft.client.util.SelectionManager;
 import net.minecraft.client.gui.ParentElement;
 import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.Screen;
 import net.minecraft.util.registry.Registry;
 import net.minecraft.client.resource.language.I18n;
 import net.minecraft.network.chat.TextComponent;
@@ -772,7 +772,7 @@ public class LLConfigScreen extends Screen {
         ids.add(trimmed);
         continue;
       }
-      Identifier id = Identifier.ofNullable(trimmed);
+      Identifier id = Identifier.create(trimmed);
       if (id == null) {
         return Result.error(new TranslatableComponent(KEY + "error.block_id", i + 1, trimmed));
       }
@@ -830,7 +830,7 @@ public class LLConfigScreen extends Screen {
     Field(String key, Function<Config, T> getter, BiConsumer<Config, T> setter,
         Function<T, String> formatter, Function<String, Result<T>> parser, TextFieldWidget box) {
       this(key, getter, setter, formatter, parser, box, box::getText, box::setText,
-          box::setEditableColor, box::setChangedListener);
+          box::method_1868, box::setChangedListener);
     }
 
     Field(String key, Function<Config, T> getter, BiConsumer<Config, T> setter,
