@@ -300,9 +300,9 @@ public class LLWorldRenderer {
     // and that hit block is opaque, then the view is obstructed.
     if (
         !hitResultOfCenter.getBlockPos().equals(positionToCheck) &&
-            world.getBlockState(hitResultOfCenter.getBlockPos()).isOpaque() &&
+            world.getBlockState(hitResultOfCenter.getBlockPos()).isFullBoundsCubeForCulling() &&
             !hitResultOfBottomCenter.getBlockPos().equals(positionToCheck) &&
-            world.getBlockState(hitResultOfBottomCenter.getBlockPos()).isOpaque()
+            world.getBlockState(hitResultOfBottomCenter.getBlockPos()).isFullBoundsCubeForCulling()
     ) {
       return false;
     }
