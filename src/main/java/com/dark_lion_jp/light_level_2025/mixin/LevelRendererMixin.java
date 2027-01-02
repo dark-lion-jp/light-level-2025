@@ -16,7 +16,7 @@ public class LevelRendererMixin {
   // Build 9 used WorldRenderEvents.LAST, at the return of the main render pass.
   // In 1.14.4 translucency follows particles and weather, before clouds and the hand.
   private static final String RENDER_LAYER = "Lnet/minecraft/client/render/WorldRenderer;"
-      + "renderLayer(Lnet/minecraft/client/render/RenderLayer;"
+      + "renderLayer(Lnet/minecraft/block/BlockRenderLayer;"
       + "Lnet/minecraft/client/render/Camera;)I";
 
   @Inject(method = "renderCenter", at = @At(value = "INVOKE", target = RENDER_LAYER,

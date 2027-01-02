@@ -73,7 +73,7 @@ final class LabelBuffer extends BufferBuilder {
       if (id != null) {
         if (!id.equals(atlas)) {
           flush(textures);
-          begin(GL11.GL_QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+          begin(GL11.GL_QUADS, VertexFormats.POSITION_UV_COLOR);
           atlas = id;
         }
         glyph.draw(textures, false, left, top, this, ((color >> 16) & 255) / 255f,
