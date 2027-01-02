@@ -123,7 +123,7 @@ public class LLWorldRenderer {
       );
       if (textOverlapped) {
         // If overlap occurs, move text up by the block's height.
-        textOffsetY += (float) blockBoundingBoxDrawAt.get().getYLength();
+        textOffsetY += (float) blockBoundingBoxDrawAt.get().getYSize();
       }
     }
     return textOffsetY;
