@@ -365,7 +365,7 @@ public class LLConfigScreen extends Screen {
     public void renderButton(int mouseX, int mouseY, float delta) {
       scrollbar.renderButton(mouseX, mouseY, delta);
       int bottom = y + height;
-      net.minecraft.client.util.Window window = minecraft.getWindow();
+      net.minecraft.client.util.Window window = minecraft.window;
       double scale = window.getScaleFactor();
       GL11.glEnable(GL11.GL_SCISSOR_TEST);
       GL11.glScissor((int) (x * scale), window.getFramebufferHeight() - (int) (bottom * scale),
