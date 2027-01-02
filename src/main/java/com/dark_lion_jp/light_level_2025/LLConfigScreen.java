@@ -13,7 +13,7 @@ import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormat;
 import net.minecraft.client.font.TextRenderer;
 import com.dark_lion_jp.light_level_2025.mixin.SelectionAccessor;
 import com.dark_lion_jp.light_level_2025.mixin.WidgetAccessor;
@@ -27,9 +27,9 @@ import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.util.registry.Registry;
 import net.minecraft.client.resource.language.I18n;
-import net.minecraft.text.LiteralText;
-import net.minecraft.text.TranslatableText;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Identifier;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.LogManager;
@@ -74,10 +74,10 @@ public class LLConfigScreen extends Screen {
   private boolean hideSafe;
   private StatusLine status;
   private ButtonWidget saveButton;
-  private Text saveError;
+  private Component saveError;
 
   public LLConfigScreen(Screen parent) {
-    super(new TranslatableText(KEY + "title"));
+    super(new TranslatableComponent(KEY + "title"));
     this.parent = parent;
     Config current = LightLevel2025.getConfig();
     this.original = current != null ? current : new Config();
@@ -157,12 +157,12 @@ public class LLConfigScreen extends Screen {
     drawCenteredString(font, title.getString(), width / 2,
         (HEADER_HEIGHT - font.fontHeight) / 2, 0xFFFFFFFF);
     super.render(mouseX, mouseY, delta);
-    Text tip = null;
+    Component tip = null;
     if (resetButton.isMouseOver(mouseX, mouseY)) {
-      tip = new TranslatableText(KEY + "reset.tooltip");
+      tip = new TranslatableComponent(KEY + "reset.tooltip");
     } else if (scrollArea.isMouseOver(mouseX, mouseY)) {
       if (hideSafeButton.isMouseOver(mouseX, mouseY)) {
-        tip = new TranslatableText(KEY + "text.hide_safe.tooltip");
+        tip = new TranslatableComponent(KEY + "text.hide_safe.tooltip");
       }
       for (Field<?> field : fields) {
         if (field.widget.isMouseOver(mouseX, mouseY)) {
@@ -399,7 +399,7 @@ public class LLConfigScreen extends Screen {
       edited.save();
     } catch (IOException e) {
       LOGGER.error("Could not save the settings to {}", Config.getPath(), e);
-      saveError = new TranslatableText(KEY + "save_failed",
+      saveError = new TranslatableComponent(KEY + "save_failed",
           Config.getPath().getFileName().toString(), describe(e));
       updateStatus();
       return;
@@ -439,10 +439,10 @@ public class LLConfigScreen extends Screen {
   }
 
   private void updateStatus() {
-    List<Text> problems = new ArrayList<>();
+    List<Component> problems = new ArrayList<>();
     for (Field<?> field : fields) {
       if (field.error() != null) {
-        problems.add(new LiteralText("").append(field.label).append(": ").append(field.error()));
+        problems.add(new TextComponent("").append(field.label).append(": ").append(field.error()));
       }
     }
     if (saveButton != null) {
@@ -454,29 +454,29 @@ public class LLConfigScreen extends Screen {
     if (saveError != null) {
       status.show(saveError, ERROR_COLOR);
     } else if (!problems.isEmpty()) {
-      Text message = problems.get(0);
+      Component message = problems.get(0);
       if (problems.size() > 1) {
-        message = new LiteralText("").append(message).append(" ")
-            .append(new TranslatableText(KEY + "more_problems", problems.size() - 1));
+        message = new TextComponent("").append(message).append(" ")
+            .append(new TranslatableComponent(KEY + "more_problems", problems.size() - 1));
       }
       status.show(message, ERROR_COLOR);
     } else if (Config.isFileUnreadable()) {
-      status.show(new TranslatableText(KEY + "file_unreadable"), NOTICE_COLOR);
+      status.show(new TranslatableComponent(KEY + "file_unreadable"), NOTICE_COLOR);
     } else {
-      status.show(new LiteralText(""), TEXT_COLOR);
+      status.show(new TextComponent(""), TEXT_COLOR);
     }
   }
 
   // ------------------------------------------------------------------ rows --
 
-  private static Text label(String key) {
-    return new TranslatableText(KEY + key);
+  private static Component label(String key) {
+    return new TranslatableComponent(KEY + key);
   }
 
   private void section(SettingsList content, String key) {
     content.contentHeight += 6;
     content.add(new TextWidget(ROW_WIDTH, 16,
-        new TranslatableText(KEY + "section." + key).formatted(Formatting.BOLD)));
+        new TranslatableComponent(KEY + "section." + key).applyFormat(ChatFormat.BOLD)));
   }
 
   private void row(SettingsList content, String key, AbstractButtonWidget... inputs) {
@@ -488,8 +488,8 @@ public class LLConfigScreen extends Screen {
   }
 
   private final class TextWidget extends AbstractButtonWidget {
-    TextWidget(int width, int height, Text text) {
-      super(0, 0, width, height, text.asFormattedString());
+    TextWidget(int width, int height, Component text) {
+      super(0, 0, width, height, text.getFormattedText());
       active = false;
     }
 
@@ -501,7 +501,7 @@ public class LLConfigScreen extends Screen {
     }
   }
 
-  private TextFieldWidget editBox(String key, int width, Text hint) {
+  private TextFieldWidget editBox(String key, int width, Component hint) {
     TextFieldWidget box = new TextFieldWidget(font, 0, 0, width, 20, label(key).getString()) {
       @Override
       public void renderButton(int mouseX, int mouseY, float delta) {
@@ -514,8 +514,8 @@ public class LLConfigScreen extends Screen {
     return box;
   }
 
-  private static Text range(Object min, Object max) {
-    return new TranslatableText(KEY + "range", String.valueOf(min), String.valueOf(max));
+  private static Component range(Object min, Object max) {
+    return new TranslatableComponent(KEY + "range", String.valueOf(min), String.valueOf(max));
   }
 
   private void integerField(SettingsList content, String key, int min, int max,
@@ -529,7 +529,7 @@ public class LLConfigScreen extends Screen {
           return Result.ok(value);
         }
       }
-      return Result.error(new TranslatableText(KEY + "error.integer", min, max));
+      return Result.error(new TranslatableComponent(KEY + "error.integer", min, max));
     }, box));
     row(content, key, box);
   }
@@ -545,7 +545,7 @@ public class LLConfigScreen extends Screen {
           return Result.ok(value);
         }
       }
-      return Result.error(new TranslatableText(KEY + "error.decimal", String.valueOf(min),
+      return Result.error(new TranslatableComponent(KEY + "error.decimal", String.valueOf(min),
           String.valueOf(max)));
     }, box));
     row(content, key, box);
@@ -553,7 +553,7 @@ public class LLConfigScreen extends Screen {
 
   private void colorField(SettingsList content, String key,
       Function<Config, Config.Hex> getter, BiConsumer<Config, Config.Hex> setter) {
-    TextFieldWidget box = editBox(key, INPUT_WIDTH - SPACING - SWATCH_SIZE, new LiteralText("RRGGBB"));
+    TextFieldWidget box = editBox(key, INPUT_WIDTH - SPACING - SWATCH_SIZE, new TextComponent("RRGGBB"));
     ColorSwatch swatch = new ColorSwatch();
     Field<Config.Hex> field = new Field<>(key, getter, setter,
         hex -> String.format("%06X", hex.value & 0x00FFFFFF), text -> {
@@ -563,7 +563,7 @@ public class LLConfigScreen extends Screen {
         // The YAML reader always stores colors as opaque ARGB.
         return Result.ok(new Config.Hex(0xFF000000 | Integer.parseInt(digits, 16)));
       }
-      return Result.error(new TranslatableText(KEY + "error.color"));
+      return Result.error(new TranslatableComponent(KEY + "error.color"));
     }, box);
     field.onValidated = hex -> swatch.color = hex != null ? hex.value : null;
     addField(field);
@@ -598,7 +598,7 @@ public class LLConfigScreen extends Screen {
 
     private int first;
 
-    BlockListBox(Text label) {
+    BlockListBox(Component label) {
       super(0, 0, ROW_WIDTH, LIST_HEIGHT, label.getString());
     }
 
@@ -718,8 +718,8 @@ public class LLConfigScreen extends Screen {
       fill(x, y, x + width, y + height, focused ? 0xFFFFFFFF : 0xFFA0A0A0);
       fill(x + 1, y + 1, x + width - 1, y + height - 1, 0xFF000000);
       if (value.isEmpty() && !focused) {
-        font.drawWithShadow(new TranslatableText(KEY + "block.placeholder")
-            .formatted(Formatting.DARK_GRAY).asFormattedString(), x + 4, y + 4, TEXT_COLOR);
+        font.drawWithShadow(new TranslatableComponent(KEY + "block.placeholder")
+            .applyFormat(ChatFormat.DARK_GRAY).getFormattedText(), x + 4, y + 4, TEXT_COLOR);
       }
       int cursor = selection.getSelectionStart();
       int anchor = selection.getSelectionEnd();
@@ -772,14 +772,14 @@ public class LLConfigScreen extends Screen {
         ids.add(trimmed);
         continue;
       }
-      Identifier id = Identifier.tryParse(trimmed);
+      Identifier id = Identifier.ofNullable(trimmed);
       if (id == null) {
-        return Result.error(new TranslatableText(KEY + "error.block_id", i + 1, trimmed));
+        return Result.error(new TranslatableComponent(KEY + "error.block_id", i + 1, trimmed));
       }
       if (Registry.BLOCK.containsId(id)) {
         ids.add(id.toString());
       } else {
-        return Result.error(new TranslatableText(KEY + "error.unknown_block", i + 1, trimmed));
+        return Result.error(new TranslatableComponent(KEY + "error.unknown_block", i + 1, trimmed));
       }
     }
     return Result.ok(ids);
@@ -794,9 +794,9 @@ public class LLConfigScreen extends Screen {
 
   private static final class Result<T> {
     final T value;
-    final Text error;
+    final Component error;
 
-    Result(T value, Text error) {
+    Result(T value, Component error) {
       this.value = value;
       this.error = error;
     }
@@ -805,7 +805,7 @@ public class LLConfigScreen extends Screen {
       return new Result<>(value, null);
     }
 
-    static <T> Result<T> error(Text error) {
+    static <T> Result<T> error(Component error) {
       return new Result<>(null, error);
     }
   }
@@ -813,7 +813,7 @@ public class LLConfigScreen extends Screen {
   /** One config value: its widget, how to show it, and how to parse it back. */
   private final class Field<T> {
 
-    private final Text label;
+    private final Component label;
     private final Function<Config, T> getter;
     private final BiConsumer<Config, T> setter;
     private final Function<T, String> formatter;
@@ -822,7 +822,7 @@ public class LLConfigScreen extends Screen {
     private final Supplier<String> text;
     private final Consumer<String> setText;
     private final IntConsumer setTextColor;
-    private final Text hint;
+    private final Component hint;
     private Consumer<T> onValidated = value -> {
     };
     private Result<T> result;
@@ -846,7 +846,7 @@ public class LLConfigScreen extends Screen {
       this.text = text;
       this.setText = setText;
       this.setTextColor = setTextColor;
-      this.hint = new TranslatableText(KEY + key + ".tooltip");
+      this.hint = new TranslatableComponent(KEY + key + ".tooltip");
       listen.accept(value -> {
         validate();
         onEdited();
@@ -865,7 +865,7 @@ public class LLConfigScreen extends Screen {
       onValidated.accept(result.value);
     }
 
-    Text error() {
+    Component error() {
       return result == null ? null : result.error;
     }
 
@@ -913,7 +913,7 @@ public class LLConfigScreen extends Screen {
       active = false;
     }
 
-    void show(Text message, int color) {
+    void show(Component message, int color) {
       setMessage(message.getString());
       this.color = color;
     }

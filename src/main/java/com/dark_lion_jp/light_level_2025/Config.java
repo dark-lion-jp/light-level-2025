@@ -145,7 +145,7 @@ public class Config {
   private static Set<Block> resolve(Set<String> ids, Set<String> ignored) {
     Set<Block> blocks = new LinkedHashSet<>();
     for (String value : ids) {
-      Identifier id = value == null ? null : Identifier.tryParse(value);
+      Identifier id = value == null ? null : Identifier.ofNullable(value);
       if (id == null || !Registry.BLOCK.containsId(id)) {
         ignored.add(value);
         continue;

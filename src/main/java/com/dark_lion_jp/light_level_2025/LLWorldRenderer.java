@@ -16,7 +16,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.util.math.BoundingBox;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.LightType;
@@ -105,7 +105,7 @@ public class LLWorldRenderer {
    * @param textHeightScaled       The scaled height of the text.
    * @return The Y offset to apply to the text position.
    */
-  private static float getTextOffsetY(Optional<Box> blockBoundingBoxDrawAt,
+  private static float getTextOffsetY(Optional<BoundingBox> blockBoundingBoxDrawAt,
       float textWidthScaled,
       float textHeightScaled) {
     float textOffsetY = config.text.offset_y_base;
@@ -275,7 +275,7 @@ public class LLWorldRenderer {
     }
 
     // Do not render if the block is outside the camera's frustum.
-    if (frustum.isPresent() && !frustum.get().intersects(new Box(positionToCheck))) {
+    if (frustum.isPresent() && !frustum.get().intersects(new BoundingBox(positionToCheck))) {
       return false;
     }
 
@@ -378,7 +378,7 @@ public class LLWorldRenderer {
           // Get the bounding box of the block at the render position for text offset calculation.
           VoxelShape blockVisualShapeRenderAt = blockStateRenderAt.getOutlineShape(world,
               positionToRenderAt);
-          Optional<Box> blockBoundingBoxRenderAt;
+          Optional<BoundingBox> blockBoundingBoxRenderAt;
           if (blockVisualShapeRenderAt.isEmpty()) {
             blockBoundingBoxRenderAt = Optional.empty();
           } else {
