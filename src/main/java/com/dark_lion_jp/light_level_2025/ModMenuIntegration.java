@@ -2,7 +2,7 @@ package com.dark_lion_jp.light_level_2025;
 
 import io.github.prospector.modmenu.api.ModMenuApi;
 import java.util.function.Function;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.Screen;
 
 /**
  * Optional Mod Menu entrypoint ("modmenu" in fabric.mod.json). Fabric Loader instantiates it only

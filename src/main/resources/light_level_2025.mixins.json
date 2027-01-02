@@ -7,6 +7,7 @@
   "client": [
     "LevelRendererMixin",
     "OptionsMixin",
+    "PauseMenuScreenMixin",
     "SelectionAccessor",
     "TextRendererAccessor",
     "WidgetAccessor",
