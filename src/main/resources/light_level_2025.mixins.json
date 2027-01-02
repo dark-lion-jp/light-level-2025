@@ -8,6 +8,7 @@
     "LevelRendererMixin",
     "OptionsMixin",
     "SelectionAccessor",
+    "TextRendererAccessor",
     "WidgetAccessor",
     "MinecraftClientMixin"
   ],
